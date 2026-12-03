@@ -88,14 +88,26 @@ def _extrude_profile(bm, profile, p0, p1, up=(0, 0, 1), cap=True):
 # --------------------------------------------------------------------------- primitives
 
 
-def box(name, size, center, mat, bevel=0.015, rot_y=0.0, **kw):
+def box(name, size, center, mat, bevel=0.015, rot_y=0.0, rot=None, **kw):
+    """Axis-aligned box; `rot_y` or `rot=(rx, ry, rz)` (XYZ Euler, radians) rotates about its centre."""
     bm = bmesh.new()
     bmesh.ops.create_cube(bm, size=1.0)
     bmesh.ops.scale(bm, vec=Vector(size), verts=bm.verts)
     if rot_y:
         bmesh.ops.rotate(bm, cent=(0, 0, 0), matrix=Matrix.Rotation(rot_y, 3, 'Y'), verts=bm.verts)
+    if rot is not None:
+        from mathutils import Euler
+        bmesh.ops.rotate(bm, cent=(0, 0, 0), matrix=Euler(rot, 'XYZ').to_matrix(), verts=bm.verts)
     bmesh.ops.translate(bm, vec=Vector(center), verts=bm.verts)
     return _finish(name, bm, mat, bevel=bevel, **kw)
+
+
+def beam(name, p0, p1, w, h, mat, up=(0, 0, 1), bevel=0.006, **kw):
+    """Rectangular bar/hollow section swept between two points (treads, rafters, flat bar)."""
+    hw, hh = w / 2, h / 2
+    bm = bmesh.new()
+    _extrude_profile(bm, [(-hw, -hh), (hw, -hh), (hw, hh), (-hw, hh)], p0, p1, up)
+    return _finish(name, bm, mat, bevel=bevel, bevel_segments=1, **kw)
 
 
 def tube(name, p0, p1, radius, mat, segments=16, bevel=0.0, cap=True, radius1=None, **kw):
@@ -146,8 +158,9 @@ def angle_iron(name, p0, p1, s, t, mat, up=(0, 0, 1), **kw):
     return _finish(name, bm, mat, bevel=0.003, bevel_segments=1, **kw)
 
 
-def prism(name, poly_xz, y0, y1, mat, bevel=0.012, **kw):
-    """Extrude a closed polygon drawn in the XZ plane between y0 and y1."""
+def prism(name, poly_xz, y0, y1, mat, bevel=0.012, matrix=None, **kw):
+    """Extrude a closed polygon drawn in the XZ plane between y0 and y1.
+    `matrix` (4x4) is applied afterwards, e.g. to turn a YZ cross-section into an X extrusion."""
     bm = bmesh.new()
     a = [bm.verts.new((x, y0, z)) for x, z in poly_xz]
     b = [bm.verts.new((x, y1, z)) for x, z in poly_xz]
@@ -157,8 +170,82 @@ def prism(name, poly_xz, y0, y1, mat, bevel=0.012, **kw):
         bm.faces.new((a[i], a[j], b[j], b[i]))
     bm.faces.new(list(reversed(a)))
     bm.faces.new(b)
+    if matrix is not None:
+        bmesh.ops.transform(bm, matrix=matrix, verts=bm.verts)
     bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
     return _finish(name, bm, mat, bevel=bevel, **kw)
+
+
+def sphere(name, center, radius, mat, segments=10, rings=6, **kw):
+    bm = bmesh.new()
+    bmesh.ops.create_uvsphere(bm, u_segments=segments, v_segments=rings, radius=radius)
+    bmesh.ops.translate(bm, vec=Vector(center), verts=bm.verts)
+    kw.setdefault('smooth', True)
+    kw.setdefault('sharp_angle', 80)
+    return _finish(name, bm, mat, **kw)
+
+
+def polyline(prefix, pts, radius, mat, segments=10, flanges=False, **kw):
+    """Pipe through a list of points; joints are elbows (sphere fill), optionally flanged ends."""
+    out = []
+    for i in range(len(pts) - 1):
+        out.append(tube(f'{prefix}{i}', pts[i], pts[i + 1], radius, mat, segments=segments, cap=False, **kw))
+        if i > 0:
+            out.append(sphere(f'{prefix}e{i}', pts[i], radius * 1.04, mat, segments=segments, rings=6))
+    if flanges:
+        for end, nxt in ((pts[0], pts[1]), (pts[-1], pts[-2])):
+            d = (Vector(nxt) - Vector(end)).normalized() * 0.03
+            out.append(tube(f'{prefix}fl{len(out)}', Vector(end), Vector(end) + d, radius * 1.7, mat, segments=segments))
+    return out
+
+
+def handrail(prefix, pts, mat, height=1.05, post_spacing=1.6, radius=0.022, closed=False, mid=True, base_z=None):
+    """Posts plus top and knee rails along a polyline at each point's own Z (base)."""
+    pts = [Vector(p) for p in pts] + ([Vector(pts[0])] if closed else [])
+    for i in range(len(pts) - 1):
+        a, b = pts[i], pts[i + 1]
+        n = max(int((b - a).length / post_spacing), 1)
+        for k in range(n + (1 if i == len(pts) - 2 and not closed else 0)):
+            p = a.lerp(b, k / n)
+            tube(f'{prefix}p{i}_{k}', p, p + Vector((0, 0, height)), radius, mat, segments=6, smooth=False)
+        for h in ((height, height * 0.5) if mid else (height,)):
+            tube(f'{prefix}r{i}_{h}', a + Vector((0, 0, h)), b + Vector((0, 0, h)), radius, mat, segments=6)
+
+
+def ladder(prefix, base, top_z, mat, facing=(1, 0, 0), width=0.42, cage_from=None, cage_mat=None):
+    """Vertical ladder at `base` (x, y, z); `facing` points away from the structure.
+    Adds a safety cage from `cage_from` (absolute Z) up to the top."""
+    base = Vector(base)
+    f = Vector(facing).normalized()
+    side = Vector((0, 0, 1)).cross(f).normalized()
+    for s in (-1, 1):
+        p = base + side * (width / 2 * s)
+        tube(f'{prefix}rail{s}', p, Vector((p.x, p.y, top_z + 1.0)), 0.025, mat, segments=6)
+    z = base.z + 0.3
+    i = 0
+    while z < top_z:
+        p = Vector((base.x, base.y, z))
+        tube(f'{prefix}rung{i}', p - side * (width / 2), p + side * (width / 2), 0.014, mat, segments=5, smooth=False)
+        z += 0.3
+        i += 1
+    if cage_from is not None:
+        cm = cage_mat or mat
+        r = 0.36
+        c = base + f * r
+        arc_pts = [c + side * (math.cos(a) * r) + f * (math.sin(a) * r) for a in
+                   [math.radians(d) for d in (-180, -135, -90, -45, 0)]]
+        z = cage_from
+        k = 0
+        while z < top_z + 1.0:
+            pts = [Vector((p.x, p.y, z)) for p in arc_pts]
+            for j in range(len(pts) - 1):
+                tube(f'{prefix}hoop{k}_{j}', pts[j], pts[j + 1], 0.012, cm, segments=4, smooth=False)
+            z += 0.9
+            k += 1
+        for j in (1, 2, 3):
+            p = arc_pts[j]
+            tube(f'{prefix}bar{j}', Vector((p.x, p.y, cage_from)), Vector((p.x, p.y, top_z + 1.0)), 0.01, cm,
+                 segments=4, smooth=False)
 
 
 def disc(name, center, radius, thickness, mat, axis='Y', segments=24, bevel=0.01, **kw):

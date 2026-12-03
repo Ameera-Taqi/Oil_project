@@ -11,8 +11,9 @@
     "lint": "eslint .",
     "assets": "node scripts/blender.mjs",
     "assets:pumpjack": "node scripts/blender.mjs pumpjack",
+    "assets:kit": "node scripts/blender.mjs oilfield_kit",
     "assets:textures": "node scripts/blender.mjs desert_textures",
-    "assets:validate": "gltf-transform validate public/assets/models/pumpjack.glb && gltf-transform inspect public/assets/models/pumpjack.glb",
+    "assets:validate": "gltf-transform validate public/assets/models/oilfield_kit.glb && gltf-transform inspect public/assets/models/oilfield_kit.glb",
     "check": "npm run lint && npm run build"
   },
   "dependencies": {

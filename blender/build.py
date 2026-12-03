@@ -29,6 +29,7 @@ from lib import textures as T  # noqa: E402
 
 ASSETS = {
     'pumpjack': 'assets.pumpjack',
+    'oilfield_kit': 'assets.oilfield_kit',
     'desert_textures': 'assets.desert_textures',
 }
 
@@ -74,11 +75,13 @@ def build_one(asset, args):
         return
 
     objects = result['objects']
-    ao = False if args.no_ao else pipeline.bake_vertex_ao(objects)
+    ground_size = result.get('ground_size', 60)
+    ao = False if args.no_ao else pipeline.bake_vertex_ao(objects, ground_size=ground_size)
 
     os.makedirs(os.path.dirname(ctx.blend_path), exist_ok=True)
     bpy.ops.wm.save_as_mainfile(filepath=ctx.blend_path, compress=True)
-    pipeline.export_glb(ctx.glb_path, draco=not args.no_draco, ktx2=not args.no_ktx2)
+    pipeline.export_glb(ctx.glb_path, draco=False, ktx2=not args.no_ktx2)
+    pipeline.optimize_glb(ctx.glb_path, ROOT, draco=not args.no_draco)
 
     previews = []
     if not args.no_previews:
@@ -88,7 +91,8 @@ def build_one(asset, args):
             'orm': T.to_blender_image('prev_sand_orm', T.orm(sand), 'Non-Color'),
             'normal': T.to_blender_image('prev_sand_n', sand['normal'], 'Non-Color'),
         })
-        previews = pipeline.render_previews(result['preview_shots'], ctx.preview_dir, result['preview_frame'], ground)
+        previews = pipeline.render_previews(result['preview_shots'], ctx.preview_dir, result['preview_frame'], ground,
+                                            ground_size=ground_size + 40)
 
     extra = dict(result.get('meta', {}))
     extra.update(vertex_ao_baked=ao, draco=not args.no_draco, ktx2=not args.no_ktx2, previews=[os.path.relpath(p, ROOT) for p in previews],

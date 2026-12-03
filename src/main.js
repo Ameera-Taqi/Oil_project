@@ -5,16 +5,24 @@ import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import { months } from './data.js';
 import { createSky } from './environment/sky.js';
 import { createTerrain, heightAt } from './environment/terrain.js';
-import {
-  BLOCKERS, FLARE_POSITION, PAD, PUMPJACK_POSITION, SPAWN, SPAWN_LOOK_AT, SUN_DIRECTION, WALK_RADIUS,
-} from './environment/layout.js';
-import { loadAsset } from './assets/loader.js';
+import { createVegetation } from './environment/vegetation.js';
+import { createClouds } from './environment/clouds.js';
+import { updateWind } from './environment/wind.js';
+import { SPAWN, SPAWN_LOOK_AT, SUN_DIRECTION, WALK_CENTER, WALK_RADIUS } from './environment/layout.js';
+import { loadKit } from './oilfield/kit.js';
+import { buildOilfield } from './oilfield/index.js';
+import { createFlare } from './effects/flare.js';
+import { createAmbience } from './audio/ambience.js';
+import { createWalkBlockers } from './core/walk.js';
+import { DEVICE, PROFILES, createAdaptiveQuality, createSun, framebufferScale, pickProfile } from './core/quality.js';
 import { createDiagnostics } from './diagnostics.js';
 
-const FRAMEBUFFER_SCALE = 1.3;
+const params = new URLSearchParams(location.search);
+const profile = pickProfile();
+const FRAMEBUFFER_SCALE = framebufferScale(profile);
 
 const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
-renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+renderer.setPixelRatio(Math.min(window.devicePixelRatio, profile.pixelRatioCap));
 renderer.setSize(window.innerWidth, window.innerHeight);
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
 renderer.toneMappingExposure = 0.5; // the Preetham sky is HDR; this matches its radiance scale
@@ -26,12 +34,23 @@ document.body.appendChild(renderer.domElement);
 document.body.appendChild(VRButton.createButton(renderer));
 
 const scene = new THREE.Scene();
-scene.fog = new THREE.Fog(0xcfc3ae, 180, 1500);
+// dusty horizon haze: fog colour matches the low sky so distant dunes dissolve into it
+scene.fog = new THREE.Fog(0xd3c3aa, 150, 1450);
 
+const groundAt = (x, z) => heightAt(x, z);
 const camera = new THREE.PerspectiveCamera(70, window.innerWidth / window.innerHeight, 0.05, 2500);
-// ?view=spawn previews the VR starting viewpoint (standing eye height) on desktop.
-const spawnPreview = new URLSearchParams(location.search).get('view') === 'spawn';
-const DESKTOP_CAMERA = spawnPreview ? SPAWN.clone().setY(1.65) : new THREE.Vector3(10.5, 2.4, 1.5);
+// ?view=spawn previews the VR starting viewpoint (standing eye height); ?view=overview shows the whole site.
+const view = params.get('view');
+const VIEWS = {
+  default: { pos: [10.5, 2.4, 1.5], target: [SPAWN_LOOK_AT.x, 3, SPAWN_LOOK_AT.z] },
+  spawn: { pos: [SPAWN.x, 1.65, SPAWN.z], target: [SPAWN_LOOK_AT.x, 1.65, SPAWN_LOOK_AT.z] },
+  overview: { pos: [150, 95, 95], target: [30, 0, -80] },
+  gc: { pos: [92, 14, -52], target: [45, 2, -105] },
+  flare: { pos: [-22, 6, -140], target: [-62, 14, -178] },
+};
+const startView = VIEWS[view] ?? VIEWS.default;
+const relY = (x, y, z) => groundAt(x, z) + y;
+const DESKTOP_CAMERA = new THREE.Vector3(startView.pos[0], relY(...startView.pos), startView.pos[2]);
 camera.position.copy(DESKTOP_CAMERA);
 
 const rig = new THREE.Group();
@@ -39,93 +58,75 @@ rig.add(camera);
 scene.add(rig);
 
 const orbit = new OrbitControls(camera, renderer.domElement);
-orbit.target.set(SPAWN_LOOK_AT.x, spawnPreview ? 1.65 : 3, SPAWN_LOOK_AT.z);
+orbit.target.set(startView.target[0], relY(...startView.target), startView.target[2]);
 orbit.maxPolarAngle = Math.PI * 0.495;
 orbit.minDistance = 1;
-orbit.maxDistance = 150;
+orbit.maxDistance = 420;
 orbit.enableDamping = true;
 orbit.update();
 
 const diagnostics = createDiagnostics(renderer);
 diagnostics.info.framebufferScale = FRAMEBUFFER_SCALE;
+diagnostics.info.extra.profile = `${profile.name} (${DEVICE})`;
 
 // ------------------------------------------------------------------ lighting & environment
-createSky(renderer, scene, SUN_DIRECTION);
+createSky(renderer, scene, SUN_DIRECTION, { cloudCoverage: 0 });
 scene.add(new THREE.HemisphereLight(0xcfe0ff, 0xc49a68, 0.2));
+const sun = createSun(scene, SUN_DIRECTION, profile);
+sun.setExtent(profile.shadowExtent);
 
-const sun = new THREE.DirectionalLight(0xffcf9e, 7.5);
-const shadowCenter = PUMPJACK_POSITION.clone().add(new THREE.Vector3(6, 0, -4));
-sun.target.position.copy(shadowCenter);
-sun.position.copy(shadowCenter).addScaledVector(SUN_DIRECTION, 80);
-sun.castShadow = true;
-sun.shadow.mapSize.set(2048, 2048);
-Object.assign(sun.shadow.camera, { left: -21, right: 21, top: 21, bottom: -21, near: 20, far: 140 });
-sun.shadow.bias = -0.0004;
-sun.shadow.normalBias = 0.04;
-scene.add(sun, sun.target);
+const terrain = createTerrain(renderer);
+scene.add(terrain.group);
+const vegetation = createVegetation(profile);
+scene.add(vegetation.group);
+const clouds = createClouds(SUN_DIRECTION);
+scene.add(clouds.mesh);
 
-scene.add(createTerrain(renderer));
+const shrubs = vegetation.group.getObjectByName('Shrubs');
+const detailMeshes = [];
+const quality = createAdaptiveQuality({ renderer, profile, sun, shrubs, detail: detailMeshes });
 
-// ------------------------------------------------------------------ pumpjack (Blender-generated GLB)
-let pumpjackMixer = null;
-loadAsset('pumpjack', renderer)
-  .then(({ object, mixer, stats }) => {
-    object.position.copy(PUMPJACK_POSITION);
-    scene.add(object);
-    pumpjackMixer = mixer;
-    diagnostics.info.asset = stats;
+// ------------------------------------------------------------------ oilfield (Blender kit, batched + instanced)
+let oilfield = null;
+let flare = null;
+let walk = createWalkBlockers([]);
+let ambience = null;
+const timer = new THREE.Timer();
+timer.connect(document);
+const t0 = performance.now();
+diagnostics.info.extra.status = 'loading oilfield kit…';
+
+loadKit(renderer)
+  .then((kit) => {
+    oilfield = buildOilfield(kit, { renderer });
+    scene.add(oilfield.group);
+    detailMeshes.push(...oilfield.detail);
+    walk = createWalkBlockers(oilfield.blockers);
+    flare = createFlare(oilfield.flareTip);
+    scene.add(flare.group);
+    setMonth(current);
+    ambience = createAmbience({
+      camera, renderer, scene, emitters: oilfield.audio, clip: kit.pumpjack.clip,
+      flare: { position: oilfield.flareTip.clone().setY(oilfield.flareTip.y + 4), get length() { return flare.length; } },
+      getTime: () => timer.getElapsed(),
+    });
+    const s = oilfield.stats;
+    diagnostics.info.extra.status = `ready in ${((performance.now() - t0) / 1000).toFixed(1)} s`;
+    diagnostics.info.extra.kit = `${kit.stats.props} props  ${kit.stats.materials} mats  ${kit.stats.textures} tex (KTX2)`;
+    diagnostics.info.extra.site = `${oilfield.registry.length} equipment  ${s.batches} batches  ${s.pumpjacks.units} pumpjacks (${s.pumpjacks.drawCalls} inst. draws)`;
+    diagnostics.info.extra.infra = `${(s.pipelines.metres / 1000).toFixed(2)} km pipe  ${s.pipelines.supports} supports  ${s.poles} poles  ${s.fenceMetres} m fence`;
+    // Phase 3 hook: equipment metadata registry (placeholder status, no live data)
+    window.ecoOil = { registry: oilfield.registry, site: oilfield.site, scene };
   })
   .catch((err) => {
-    console.error('Pumpjack failed to load', err);
-    diagnostics.info.extra.error = 'pumpjack.glb failed to load';
+    console.error('Oilfield failed to build', err);
+    diagnostics.info.extra.error = `oilfield failed: ${err.message}`;
   });
-
-// ------------------------------------------------------------------ distant flare stack (driven by monthly data)
-const steel = new THREE.MeshStandardMaterial({ color: 0x8a8f99, metalness: 0.7, roughness: 0.4 });
-const stack = new THREE.Group();
-stack.position.set(FLARE_POSITION.x, heightAt(FLARE_POSITION.x, FLARE_POSITION.z) - 0.5, FLARE_POSITION.z);
-stack.scale.setScalar(3);
-const pipe = new THREE.Mesh(new THREE.CylinderGeometry(0.25, 0.35, 10, 24), steel);
-pipe.position.y = 5;
-stack.add(pipe);
-for (let i = 0; i < 4; i++) {
-  const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 7, 8), steel);
-  const a = (i / 4) * Math.PI * 2;
-  leg.position.set(Math.cos(a) * 1.2, 3.4, Math.sin(a) * 1.2);
-  leg.lookAt(0, 7, 0);
-  leg.rotateX(Math.PI / 2);
-  stack.add(leg);
-}
-scene.add(stack);
-
-const additive = { transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, fog: false, toneMapped: false };
-const flameMat = new THREE.MeshBasicMaterial({ color: 0xff6a10, opacity: 0.55, ...additive });
-const flameCoreMat = new THREE.MeshBasicMaterial({ color: 0xffd27a, opacity: 0.8, ...additive });
-const flame = new THREE.Mesh(new THREE.ConeGeometry(0.6, 2, 24, 1, true), flameMat);
-const flameCore = new THREE.Mesh(new THREE.ConeGeometry(0.3, 1.2, 16, 1, true), flameCoreMat);
-const glowCanvas = document.createElement('canvas');
-glowCanvas.width = glowCanvas.height = 128;
-const g2d = glowCanvas.getContext('2d');
-const grad = g2d.createRadialGradient(64, 64, 0, 64, 64, 64);
-grad.addColorStop(0, 'rgba(255,170,80,0.9)');
-grad.addColorStop(0.3, 'rgba(255,110,30,0.35)');
-grad.addColorStop(1, 'rgba(255,80,10,0)');
-g2d.fillStyle = grad;
-g2d.fillRect(0, 0, 128, 128);
-const glowTex = new THREE.CanvasTexture(glowCanvas);
-glowTex.colorSpace = THREE.SRGBColorSpace;
-const glow = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTex, color: 0xffffff, opacity: 0.7, ...additive }));
-glow.scale.setScalar(2.6);
-glow.position.y = 0.1;
-const flameGroup = new THREE.Group();
-flameGroup.add(glow, flame, flameCore);
-flameGroup.position.set(0, 10, 0);
-stack.add(flameGroup);
 
 // ------------------------------------------------------------------ info station: panel + monthly bar chart
 const station = new THREE.Group();
-station.position.set(7.2, 0, 2.6);
-station.lookAt(SPAWN.x, 0, SPAWN.z);
+station.position.set(7.2, groundAt(7.2, 2.6), 2.6);
+station.lookAt(SPAWN.x, station.position.y, SPAWN.z);
 scene.add(station);
 
 const standMat = new THREE.MeshStandardMaterial({ color: 0x3b3f44, roughness: 0.6, metalness: 0.5 });
@@ -149,17 +150,25 @@ const panel = new THREE.Mesh(
 panel.position.set(-0.9, 1.5, 0);
 station.add(panel);
 
+// one instanced draw for the twelve monthly bars (unit box scaled per month)
 const maxTotal = Math.max(...months.map((m) => m.total));
-const bars = months.map((m, i) => {
-  const h = (m.total / maxTotal) * 1.2;
-  const bar = new THREE.Mesh(
-    new THREE.BoxGeometry(0.1, h, 0.1),
-    new THREE.MeshStandardMaterial({ color: m.total > m.target ? 0xd9534f : 0x5cb85c })
-  );
-  bar.position.set(0.25 + i * 0.14, 0.8 + h / 2, 0);
-  station.add(bar);
-  return bar;
-});
+const minTotal = Math.min(...months.map((m) => m.total));
+const bars = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1), new THREE.MeshStandardMaterial({ color: 0xffffff }), months.length);
+bars.castShadow = true;
+const barColor = new THREE.Color();
+months.forEach((m, i) => bars.setColorAt(i, barColor.set(m.total > m.target ? 0xd9534f : 0x5cb85c)));
+station.add(bars);
+const barMatrix = new THREE.Matrix4();
+function layoutBars() {
+  months.forEach((m, i) => {
+    const h = (m.total / maxTotal) * 1.2;
+    const w = i === current ? 0.16 : 0.1;
+    barMatrix.makeScale(w, h, w).setPosition(0.25 + i * 0.14, 0.8 + h / 2, 0);
+    bars.setMatrixAt(i, barMatrix);
+  });
+  bars.instanceMatrix.needsUpdate = true;
+  bars.computeBoundingSphere();
+}
 const chartBase = new THREE.Mesh(new THREE.BoxGeometry(1.8, 0.04, 0.3), standMat);
 chartBase.position.set(0.25 + 11 * 0.07, 0.78, 0);
 station.add(chartBase);
@@ -197,13 +206,14 @@ function drawPanel() {
   ctx.font = '30px sans-serif';
   ctx.fillText('Fictional simulation data · Trigger = next month', 50, 600);
   panelTex.needsUpdate = true;
-
-  bars.forEach((b, i) => b.scale.set(i === current ? 1.6 : 1, 1, i === current ? 1.6 : 1));
+  layoutBars();
 }
 
 function setMonth(i) {
   current = (i + months.length) % months.length;
   drawPanel();
+  // flare FL-101 burns harder in months with more gas flared
+  flare?.setSize(0.15 + 0.85 * ((months[current].total - minTotal) / (maxTotal - minTotal)));
 }
 setMonth(0);
 
@@ -235,7 +245,8 @@ for (let i = 0; i < 2; i++) {
 }
 
 // ------------------------------------------------------------------ locomotion
-const MOVE_SPEED = 2.5; // m/s
+const MOVE_SPEED = 2.5; // m/s, comfortable walking pace
+const BOOST_SPEED = 5; // m/s while the left stick is pressed in (user-held only)
 const TURN_SPEED = Math.PI / 2; // rad/s at full stick
 const SMOOTHING = 8; // higher = snappier response
 const DEADZONE = 0.15;
@@ -255,14 +266,17 @@ function spawnYaw() {
 renderer.xr.addEventListener('sessionstart', () => {
   velocity.set(0, 0, 0);
   turnRate = 0;
-  rig.position.copy(SPAWN);
+  rig.position.copy(SPAWN).setY(groundAt(SPAWN.x, SPAWN.z));
   rig.rotation.set(0, spawnYaw(), 0);
+  sun.setExtent(PROFILES.vr.shadowExtent);
+  quality.reset();
 });
 renderer.xr.addEventListener('sessionend', () => {
   rig.position.set(0, 0, 0);
   rig.rotation.set(0, 0, 0);
   camera.position.copy(DESKTOP_CAMERA);
   orbit.update();
+  quality.reset();
 });
 
 function stickAxes(source) {
@@ -279,15 +293,20 @@ function applyDeadzone(v) {
 /** Push the rig out of equipment footprints, measured at the head (room-scale safe). */
 function resolveBlockers() {
   renderer.xr.getCamera().getWorldPosition(headWorld);
-  for (const b of BLOCKERS) {
-    const { x, z } = headWorld;
-    if (x <= b.minX || x >= b.maxX || z <= b.minZ || z >= b.maxZ) continue;
-    const pushes = [b.minX - x, b.maxX - x, b.minZ - z, b.maxZ - z];
-    const i = pushes.reduce((best, v, k) => (Math.abs(v) < Math.abs(pushes[best]) ? k : best), 0);
-    if (i < 2) rig.position.x += pushes[i];
-    else rig.position.z += pushes[i];
-    if (i < 2) velocity.x = 0;
-    else velocity.z = 0;
+  const push = walk.resolve(headWorld.x, headWorld.z);
+  if (!push) return;
+  rig.position.x += push.x;
+  rig.position.z += push.z;
+  // cancel the velocity component into the obstacle so the push does not fight the stick
+  const len = Math.hypot(push.x, push.z);
+  if (len > 1e-5) {
+    const nx = push.x / len;
+    const nz = push.z / len;
+    const into = velocity.x * nx + velocity.z * nz;
+    if (into < 0) {
+      velocity.x -= into * nx;
+      velocity.z -= into * nz;
+    }
   }
 }
 
@@ -305,12 +324,13 @@ function updateLocomotion(dt) {
     const y = applyDeadzone(rawY);
 
     if (source.handedness === 'left') {
+      const speed = source.gamepad.buttons[3]?.pressed ? BOOST_SPEED : MOVE_SPEED;
       renderer.xr.getCamera().getWorldDirection(forward);
       forward.y = 0;
       forward.normalize();
       right.crossVectors(forward, UP).normalize();
-      targetVelocity.addScaledVector(forward, -y * MOVE_SPEED);
-      targetVelocity.addScaledVector(right, x * MOVE_SPEED);
+      targetVelocity.addScaledVector(forward, -y * speed);
+      targetVelocity.addScaledVector(right, x * speed);
     } else if (source.handedness === 'right') {
       targetTurn = -x * TURN_SPEED;
     }
@@ -322,12 +342,12 @@ function updateLocomotion(dt) {
   turnRate += (targetTurn - turnRate) * k;
 
   rig.position.addScaledVector(velocity, dt);
-  const dx = rig.position.x - PAD.cx;
-  const dz = rig.position.z - PAD.cz;
+  const dx = rig.position.x - WALK_CENTER.x;
+  const dz = rig.position.z - WALK_CENTER.y;
   const r = Math.hypot(dx, dz);
   if (r > WALK_RADIUS) {
-    rig.position.x = PAD.cx + (dx * WALK_RADIUS) / r;
-    rig.position.z = PAD.cz + (dz * WALK_RADIUS) / r;
+    rig.position.x = WALK_CENTER.x + (dx * WALK_RADIUS) / r;
+    rig.position.z = WALK_CENTER.y + (dz * WALK_RADIUS) / r;
   }
 
   if (Math.abs(turnRate) > 1e-4) {
@@ -341,9 +361,9 @@ function updateLocomotion(dt) {
 
   resolveBlockers();
 
-  // Follow the ground under the head; eased so dune slopes feel smooth.
+  // Follow the ground under the head; eased so slopes feel smooth.
   renderer.xr.getCamera().getWorldPosition(headWorld);
-  const groundY = heightAt(headWorld.x, headWorld.z);
+  const groundY = groundAt(headWorld.x, headWorld.z);
   rig.position.y += (groundY - rig.position.y) * (1 - Math.exp(-10 * dt));
 }
 
@@ -353,20 +373,40 @@ window.addEventListener('resize', () => {
   renderer.setSize(window.innerWidth, window.innerHeight);
 });
 
-const clock = new THREE.Clock();
-renderer.setAnimationLoop(() => {
-  const dt = Math.min(clock.getDelta(), 0.1);
-  const t = clock.elapsedTime;
+// ------------------------------------------------------------------ frame loop
+const viewer = new THREE.Vector3();
+const viewDir = new THREE.Vector3();
+renderer.setAnimationLoop((timestamp) => {
+  timer.update(timestamp);
+  const dt = Math.min(timer.getDelta(), 0.1);
+  const t = timer.getElapsed();
+  updateWind(t);
   updateLocomotion(dt);
-  if (!renderer.xr.isPresenting) orbit.update();
-  pumpjackMixer?.update(dt);
+  const xr = renderer.xr.isPresenting;
+  if (!xr) orbit.update();
 
-  const m = months[current];
-  const size = 0.6 + (m.total / maxTotal) * 1.8;
-  const flicker = 1 + Math.sin(t * 17) * 0.06 + Math.sin(t * 7.3) * 0.05;
-  flameGroup.scale.set(size * flicker, size * (1.2 + Math.sin(t * 11) * 0.1), size * flicker);
-  flameGroup.position.y = 10 + size;
+  const eye = xr ? renderer.xr.getCamera() : camera;
+  eye.getWorldPosition(viewer);
+  eye.getWorldDirection(viewDir);
+  viewDir.y = 0;
+  viewDir.normalize();
 
+  oilfield?.update(t, dt);
+  flare?.update(dt);
+  clouds.update(dt, viewer);
+  if (xr) {
+    sun.follow(viewer, viewDir);
+  } else {
+    // desktop: shadow the area being looked at; widen it when orbiting far out
+    const dist = camera.position.distanceTo(orbit.target);
+    sun.setExtent(THREE.MathUtils.clamp(Math.round(dist * 0.9 / 5) * 5, profile.shadowExtent, 170));
+    sun.follow(orbit.target, viewDir.set(0, 0, 0));
+  }
+  quality.update(dt, viewer);
+  ambience?.update();
+
+  diagnostics.info.extra.quality = `level ${quality.state.level}  target ${quality.state.target} fps  detail ${Math.round(quality.state.detailDistance)} m`;
+  diagnostics.info.extra.audio = ambience ? (ambience.started ? (ambience.muted ? 'muted' : 'on') : 'off (click / M)') : '-';
   diagnostics.update(dt);
   renderer.render(scene, camera);
 });

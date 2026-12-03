@@ -24,14 +24,16 @@ def _image(name, data, tex_dir, colorspace, fmt='PNG'):
     return img
 
 
-def texture_set(name, recipe, size, seed, tex_dir, **kw):
+def texture_set(name, recipe, size, seed, tex_dir, detail_size=512, **kw):
+    """Colour at `size`; normal and ORM at `detail_size` (they are UASTC on the GPU, 4x the cost of ETC1S colour)."""
     key = ('set', name)
     if key not in _cache:
         tex = recipe(size, seed, **kw)
+        f = max(size // detail_size, 1)
         _cache[key] = dict(
             color=_image(f'{name}_color', tex['color'], tex_dir, 'sRGB'),
-            orm=_image(f'{name}_orm', T.orm(tex), tex_dir, 'Non-Color'),
-            normal=_image(f'{name}_normal', tex['normal'], tex_dir, 'Non-Color'),
+            orm=_image(f'{name}_orm', T.downsample(T.orm(tex), f), tex_dir, 'Non-Color'),
+            normal=_image(f'{name}_normal', T.downsample_normal(tex['normal'], f), tex_dir, 'Non-Color'),
         )
     return _cache[key]
 
@@ -104,3 +106,26 @@ def industrial_library(tex_dir, quality='high'):
         'chrome': pbr('M_PolishedSteel', None, color=(0.75, 0.75, 0.74), roughness=0.18, metallic=1.0),
         'rubber': pbr('M_Rubber', None, color=(0.04, 0.04, 0.04), roughness=0.75, metallic=0.0),
     }
+
+
+def facility_library(tex_dir, quality='high'):
+    """Industrial palette plus the materials used by tanks, buildings and vehicles."""
+    lib = industrial_library(tex_dir, quality)
+    hi = 1024 if quality == 'high' else 512
+    lo = 512 if quality == 'high' else 256
+    white = texture_set('paint_white', T.weathered_paint, hi, 61, tex_dir, paint_hex='#d8d4c8', rust_amount=0.14,
+                        grime_amount=0.8)
+    galv = texture_set('galvanized', T.galvanized, lo, 67, tex_dir)
+    clad = texture_set('cladding', T.cladding, lo, 71, tex_dir)
+    vehicle = texture_set('paint_vehicle', T.weathered_paint, lo, 79, tex_dir, paint_hex='#e9e8e3', rust_amount=0.0,
+                          grime_amount=0.45, gloss=0.22, normal_strength=0.5)
+    lib.update({
+        'paint_white': pbr('M_PaintWhite', white),
+        'galvanized': pbr('M_Galvanized', galv),
+        'cladding': pbr('M_Cladding', clad),
+        'vehicle': pbr('M_VehiclePaint', vehicle),
+        'glass': pbr('M_Glass', None, color=(0.03, 0.035, 0.04), roughness=0.06, metallic=0.5),
+        'red': pbr('M_PaintRed', None, color=(0.42, 0.06, 0.04), roughness=0.5, metallic=0.0),
+        'lens': pbr('M_Lens', None, color=(0.9, 0.55, 0.12), roughness=0.2, metallic=0.0),
+    })
+    return lib

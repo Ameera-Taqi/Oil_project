@@ -23,7 +23,7 @@ def reset_scene(name):
 # --------------------------------------------------------------------------- ambient occlusion
 
 
-def bake_vertex_ao(objects, samples=48, distance=1.5, ground=True):
+def bake_vertex_ao(objects, samples=48, distance=1.5, ground=True, ground_size=60):
     """Bake AO into a per-corner colour attribute (exported as glTF COLOR_0).
 
     Gives contact shadowing and crevice darkening on Quest at zero runtime cost.
@@ -48,7 +48,7 @@ def bake_vertex_ao(objects, samples=48, distance=1.5, ground=True):
 
     plane = None
     if ground:
-        bpy.ops.mesh.primitive_plane_add(size=60, location=(0, 0, 0))
+        bpy.ops.mesh.primitive_plane_add(size=ground_size, location=(0, 0, 0))
         plane = bpy.context.active_object
 
     for obj in objects:
@@ -81,7 +81,7 @@ def _look_at(cam, target):
     cam.rotation_euler = d.to_track_quat('-Z', 'Y').to_euler()
 
 
-def render_previews(shots, out_dir, frame, ground_material=None, res=(1280, 720)):
+def render_previews(shots, out_dir, frame, ground_material=None, res=(1280, 720), ground_size=80):
     """shots: [(name, camera_location, target, lens_mm)]"""
     scene = bpy.context.scene
     scene.render.engine = 'BLENDER_EEVEE'
@@ -111,7 +111,7 @@ def render_previews(shots, out_dir, frame, ground_material=None, res=(1280, 720)
 
     temp = [sun]
     if ground_material is not None:
-        bpy.ops.mesh.primitive_plane_add(size=80, location=(0, 0, -0.001))
+        bpy.ops.mesh.primitive_plane_add(size=ground_size, location=(0, 0, -0.001))
         g = bpy.context.active_object
         geo.box_uv(g, tile=3.0)
         g.data.materials.append(ground_material)
@@ -157,6 +157,8 @@ def export_glb(path, draco=True, image_format='WEBP', quality=85, ktx2=True):
         export_image_add_compressed_images=ktx2,
         export_compressed_images_type='KTX2',
         export_compressed_images_fallback=False,
+        export_use_ktx_compression=ktx2,  # Zstandard supercompression on UASTC (normal/ORM) maps
+        export_ktx_zstd_level=19,
         export_vertex_color='ACTIVE',
         export_animations=True,
         export_animation_mode='SCENE',
@@ -171,6 +173,27 @@ def export_glb(path, draco=True, image_format='WEBP', quality=85, ktx2=True):
         export_extras=True,
     )
     return path
+
+
+def optimize_glb(path, root, draco=True):
+    """Post-export with glTF-Transform (project devDependency): drop the unused WebP copies the
+    exporter embeds next to KTX2 images, then Draco-compress geometry. Skipped if Node is missing."""
+    import shutil
+    import subprocess
+    cli = os.path.join(root, 'node_modules', '.bin', 'gltf-transform')
+    if not os.path.exists(cli) or shutil.which('node') is None:
+        print('[optimize] gltf-transform not found (run npm install); keeping raw export')
+        return False
+    tmp = path + '.tmp.glb'
+    steps = [[cli, 'prune', path, tmp]]
+    steps.append([cli, 'draco', tmp, path] if draco else [cli, 'copy', tmp, path])
+    for cmd in steps:
+        res = subprocess.run(cmd, capture_output=True, text=True)
+        if res.returncode != 0:
+            print(f'[optimize] {" ".join(cmd[1:2])} failed: {res.stderr.strip()[:400]}')
+            return False
+    os.remove(tmp)
+    return True
 
 
 def write_report(path, objects, glb_path, extra=None):

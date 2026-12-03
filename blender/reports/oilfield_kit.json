@@ -1,0 +1,575 @@
+{
+  "glb": "public/assets/models/oilfield_kit.glb",
+  "glb_bytes": 5349248,
+  "glb_mb": 5.1,
+  "triangles_total": 81144,
+  "objects": {
+    "PJ_Static": {
+      "triangles": 14940,
+      "materials": [
+        "M_Concrete",
+        "M_SteelDark",
+        "M_PaintTeal",
+        "M_PaintYellow",
+        "M_PaintGrey",
+        "M_Rubber"
+      ]
+    },
+    "PJ_Crank": {
+      "triangles": 2068,
+      "materials": [
+        "M_PaintTeal",
+        "M_SteelDark",
+        "M_PaintYellow",
+        "M_PolishedSteel"
+      ]
+    },
+    "PJ_WalkingBeam": {
+      "triangles": 3168,
+      "materials": [
+        "M_PaintTeal",
+        "M_SteelDark",
+        "M_PolishedSteel",
+        "M_PaintYellow"
+      ]
+    },
+    "PJ_Pitman": {
+      "triangles": 912,
+      "materials": [
+        "M_SteelDark",
+        "M_PaintTeal"
+      ]
+    },
+    "PJ_RodString": {
+      "triangles": 308,
+      "materials": [
+        "M_SteelDark",
+        "M_PolishedSteel"
+      ]
+    },
+    "PJ_Bridle": {
+      "triangles": 40,
+      "materials": [
+        "M_SteelDark"
+      ]
+    },
+    "Kit_Tank": {
+      "triangles": 13260,
+      "materials": [
+        "M_Concrete",
+        "M_PaintWhite",
+        "M_Galvanized",
+        "M_SteelDark",
+        "M_PaintTeal",
+        "M_PaintGrey",
+        "M_PolishedSteel",
+        "M_PaintYellow"
+      ]
+    },
+    "Kit_Separator": {
+      "triangles": 5036,
+      "materials": [
+        "M_PaintWhite",
+        "M_Concrete",
+        "M_PaintGrey",
+        "M_SteelDark",
+        "M_PaintTeal",
+        "M_PolishedSteel",
+        "M_PaintYellow",
+        "M_PaintRed",
+        "M_Galvanized"
+      ]
+    },
+    "Kit_Wellhead": {
+      "triangles": 5452,
+      "materials": [
+        "M_Concrete",
+        "M_SteelDark",
+        "M_PaintGrey",
+        "M_PaintYellow",
+        "M_PolishedSteel"
+      ]
+    },
+    "Kit_Manifold": {
+      "triangles": 5036,
+      "materials": [
+        "M_PaintTeal",
+        "M_PaintGrey",
+        "M_SteelDark",
+        "M_Galvanized",
+        "M_PolishedSteel",
+        "M_PaintYellow"
+      ]
+    },
+    "Kit_PumpSkid": {
+      "triangles": 5696,
+      "materials": [
+        "M_Concrete",
+        "M_PaintTeal",
+        "M_PaintGrey",
+        "M_PaintYellow",
+        "M_SteelDark",
+        "M_PolishedSteel",
+        "M_PaintWhite",
+        "M_Galvanized"
+      ]
+    },
+    "Kit_ElecSkid": {
+      "triangles": 2540,
+      "materials": [
+        "M_Concrete",
+        "M_PaintWhite",
+        "M_PaintGrey",
+        "M_PolishedSteel",
+        "M_Lens",
+        "M_Galvanized",
+        "M_Cladding",
+        "M_PaintTeal",
+        "M_Rubber"
+      ]
+    },
+    "Kit_FlareStack": {
+      "triangles": 8492,
+      "materials": [
+        "M_Concrete",
+        "M_SteelDark",
+        "M_PaintGrey",
+        "M_PaintRed",
+        "M_PaintWhite",
+        "M_Rubber",
+        "M_Galvanized",
+        "M_PaintYellow",
+        "M_PaintTeal",
+        "M_PolishedSteel"
+      ]
+    },
+    "Kit_Cabin": {
+      "triangles": 3788,
+      "materials": [
+        "M_PaintGrey",
+        "M_Concrete",
+        "M_Cladding",
+        "M_PaintWhite",
+        "M_Galvanized",
+        "M_Glass",
+        "M_PolishedSteel",
+        "M_Lens",
+        "M_Rubber"
+      ]
+    },
+    "Kit_Carport": {
+      "triangles": 2004,
+      "materials": [
+        "M_Galvanized",
+        "M_Concrete",
+        "M_Cladding"
+      ]
+    },
+    "Kit_Pickup": {
+      "triangles": 5612,
+      "materials": [
+        "M_VehiclePaint",
+        "M_Glass",
+        "M_Rubber",
+        "M_PaintRed",
+        "M_PolishedSteel",
+        "M_Galvanized",
+        "M_PaintWhite",
+        "M_Lens"
+      ]
+    },
+    "Kit_Barrier": {
+      "triangles": 180,
+      "materials": [
+        "M_Concrete",
+        "M_PaintRed"
+      ]
+    },
+    "Kit_Sleeper": {
+      "triangles": 120,
+      "materials": [
+        "M_Concrete",
+        "M_SteelDark"
+      ]
+    },
+    "Kit_RackT": {
+      "triangles": 576,
+      "materials": [
+        "M_Concrete",
+        "M_SteelDark",
+        "M_Galvanized"
+      ]
+    },
+    "Kit_GateValve": {
+      "triangles": 272,
+      "materials": [
+        "M_SteelDark",
+        "M_PaintTeal",
+        "M_PolishedSteel",
+        "M_PaintYellow"
+      ]
+    },
+    "Kit_Drums": {
+      "triangles": 1456,
+      "materials": [
+        "M_PaintGrey",
+        "M_PaintTeal",
+        "M_PaintRed",
+        "M_PaintYellow"
+      ]
+    },
+    "Kit_Cone": {
+      "triangles": 188,
+      "materials": [
+        "M_Rubber",
+        "M_Lens",
+        "M_PaintWhite"
+      ]
+    }
+  },
+  "material_count": 14,
+  "materials": [
+    "M_Cladding",
+    "M_Concrete",
+    "M_Galvanized",
+    "M_Glass",
+    "M_Lens",
+    "M_PaintGrey",
+    "M_PaintRed",
+    "M_PaintTeal",
+    "M_PaintWhite",
+    "M_PaintYellow",
+    "M_PolishedSteel",
+    "M_Rubber",
+    "M_SteelDark",
+    "M_VehiclePaint"
+  ],
+  "textures": {
+    "concrete_color": [
+      1024,
+      1024
+    ],
+    "concrete_orm": [
+      512,
+      512
+    ],
+    "concrete_normal": [
+      512,
+      512
+    ],
+    "steel_dark_color": [
+      512,
+      512
+    ],
+    "steel_dark_orm": [
+      512,
+      512
+    ],
+    "steel_dark_normal": [
+      512,
+      512
+    ],
+    "paint_teal_color": [
+      1024,
+      1024
+    ],
+    "paint_teal_orm": [
+      512,
+      512
+    ],
+    "paint_teal_normal": [
+      512,
+      512
+    ],
+    "paint_yellow_color": [
+      1024,
+      1024
+    ],
+    "paint_yellow_orm": [
+      512,
+      512
+    ],
+    "paint_yellow_normal": [
+      512,
+      512
+    ],
+    "paint_grey_color": [
+      512,
+      512
+    ],
+    "paint_grey_orm": [
+      512,
+      512
+    ],
+    "paint_grey_normal": [
+      512,
+      512
+    ],
+    "paint_white_color": [
+      1024,
+      1024
+    ],
+    "paint_white_orm": [
+      512,
+      512
+    ],
+    "paint_white_normal": [
+      512,
+      512
+    ],
+    "galvanized_color": [
+      512,
+      512
+    ],
+    "galvanized_orm": [
+      512,
+      512
+    ],
+    "galvanized_normal": [
+      512,
+      512
+    ],
+    "cladding_color": [
+      512,
+      512
+    ],
+    "cladding_orm": [
+      512,
+      512
+    ],
+    "cladding_normal": [
+      512,
+      512
+    ],
+    "paint_vehicle_color": [
+      512,
+      512
+    ],
+    "paint_vehicle_orm": [
+      512,
+      512
+    ],
+    "paint_vehicle_normal": [
+      512,
+      512
+    ]
+  },
+  "texture_count": 27,
+  "asset": "OilfieldKit",
+  "real_world_scale": "metres (1 unit = 1 m)",
+  "props": {
+    "Kit_Tank": {
+      "triangles": 13260,
+      "anchors": {
+        "inlet": [
+          0.0,
+          -7.0,
+          0.9
+        ],
+        "outlet": [
+          2.847,
+          -6.395,
+          0.62
+        ],
+        "drain": [
+          -2.847,
+          -6.395,
+          0.45
+        ]
+      }
+    },
+    "Kit_Separator": {
+      "triangles": 5036,
+      "anchors": {
+        "inlet": [
+          -5.0,
+          0.0,
+          0.38
+        ],
+        "gas_out": [
+          3.2,
+          0.0,
+          3.72
+        ],
+        "oil_out": [
+          2.3,
+          2.1,
+          0.38
+        ]
+      }
+    },
+    "Kit_Wellhead": {
+      "triangles": 5452,
+      "anchors": {
+        "flow_out": [
+          2.6,
+          0.0,
+          0.33
+        ]
+      }
+    },
+    "Kit_Manifold": {
+      "triangles": 5036,
+      "anchors": {
+        "outlet": [
+          3.95,
+          0.0,
+          0.38
+        ],
+        "inlet0": [
+          -2.4,
+          -1.75,
+          0.33
+        ],
+        "inlet1": [
+          -1.2,
+          -1.75,
+          0.33
+        ],
+        "inlet2": [
+          0.0,
+          -1.75,
+          0.33
+        ],
+        "inlet3": [
+          1.2,
+          -1.75,
+          0.33
+        ],
+        "inlet4": [
+          2.4,
+          -1.75,
+          0.33
+        ]
+      }
+    },
+    "Kit_PumpSkid": {
+      "triangles": 5696,
+      "anchors": {
+        "suction": [
+          3.1,
+          0.0,
+          0.38
+        ],
+        "discharge": [
+          -3.2,
+          0.0,
+          0.38
+        ]
+      }
+    },
+    "Kit_ElecSkid": {
+      "triangles": 2540,
+      "anchors": {
+        "power_in": [
+          0.95,
+          0.0,
+          1.55
+        ]
+      }
+    },
+    "Kit_FlareStack": {
+      "triangles": 8492,
+      "anchors": {
+        "ko_inlet": [
+          15.2,
+          0.0,
+          3.72
+        ],
+        "tip": [
+          0.0,
+          0.0,
+          27.6
+        ]
+      }
+    },
+    "Kit_Cabin": {
+      "triangles": 3788,
+      "anchors": {
+        "power_in": [
+          4.6,
+          0.6,
+          3.45
+        ]
+      }
+    },
+    "Kit_Carport": {
+      "triangles": 2004,
+      "anchors": {}
+    },
+    "Kit_Pickup": {
+      "triangles": 5612,
+      "anchors": {}
+    },
+    "Kit_Barrier": {
+      "triangles": 180,
+      "anchors": {}
+    },
+    "Kit_Sleeper": {
+      "triangles": 120,
+      "anchors": {}
+    },
+    "Kit_RackT": {
+      "triangles": 576,
+      "anchors": {}
+    },
+    "Kit_GateValve": {
+      "triangles": 272,
+      "anchors": {}
+    },
+    "Kit_Drums": {
+      "triangles": 1456,
+      "anchors": {}
+    },
+    "Kit_Cone": {
+      "triangles": 188,
+      "anchors": {}
+    }
+  },
+  "pumpjack": {
+    "asset": "Pumpjack",
+    "real_world_scale": "metres (1 unit = 1 m)",
+    "overall_length_m": 10.5,
+    "pivot_height_m": 5.599999904632568,
+    "stroke_length_m": 2.322,
+    "strokes_per_minute": 10.0,
+    "cycle_seconds": 6.0,
+    "beam_swing_deg": 38.01,
+    "pitman_length_m": 2.9362,
+    "crank_radius_m": 0.95,
+    "animated_nodes": [
+      "Crank",
+      "WalkingBeam",
+      "Pitman",
+      "RodString",
+      "Bridle"
+    ],
+    "clip": "OilfieldKit"
+  },
+  "flow_z": 0.33,
+  "rack_z": 3.72,
+  "vertex_ao_baked": true,
+  "draco": true,
+  "ktx2": true,
+  "previews": [
+    "blender/previews/oilfield_kit/pumpjack.png",
+    "blender/previews/oilfield_kit/tank.png",
+    "blender/previews/oilfield_kit/separator.png",
+    "blender/previews/oilfield_kit/wellhead.png",
+    "blender/previews/oilfield_kit/manifold.png",
+    "blender/previews/oilfield_kit/pumpskid.png",
+    "blender/previews/oilfield_kit/elecskid.png",
+    "blender/previews/oilfield_kit/flarestack.png",
+    "blender/previews/oilfield_kit/cabin.png",
+    "blender/previews/oilfield_kit/carport.png",
+    "blender/previews/oilfield_kit/pickup.png",
+    "blender/previews/oilfield_kit/barrier.png",
+    "blender/previews/oilfield_kit/sleeper.png",
+    "blender/previews/oilfield_kit/rackt.png",
+    "blender/previews/oilfield_kit/gatevalve.png",
+    "blender/previews/oilfield_kit/drums.png",
+    "blender/previews/oilfield_kit/cone.png"
+  ],
+  "build_seconds": 27.2,
+  "blend": "blender/source/oilfield_kit.blend"
+}

@@ -6,7 +6,7 @@ import { Sky } from 'three/examples/jsm/objects/Sky.js';
  * background (cheap texture lookup, no per-pixel scattering on Quest) and
  * pre-filtered into an environment map for image-based lighting on metals.
  */
-export function createSky(renderer, scene, sunDirection, { resolution = 512 } = {}) {
+export function createSky(renderer, scene, sunDirection, { resolution = 512, cloudCoverage = 0 } = {}) {
   const sky = new Sky();
   sky.scale.setScalar(1000);
   const u = sky.material.uniforms;
@@ -14,7 +14,7 @@ export function createSky(renderer, scene, sunDirection, { resolution = 512 } = 
   u.rayleigh.value = 1.4;
   u.mieCoefficient.value = 0.006;
   u.mieDirectionalG.value = 0.86;
-  u.cloudCoverage.value = 0.1;
+  u.cloudCoverage.value = cloudCoverage; // moving clouds are drawn by clouds.js instead
   u.cloudDensity.value = 0.35;
   u.cloudElevation.value = 0.6;
   u.sunPosition.value.copy(sunDirection).multiplyScalar(1000);

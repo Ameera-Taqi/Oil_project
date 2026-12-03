@@ -11,7 +11,6 @@ const cache = new Map();
 function getLoader(renderer) {
   if (gltfLoader) return gltfLoader;
   const draco = new DRACOLoader().setDecoderPath('/draco/');
-  draco.setDecoderConfig({ type: 'wasm' });
   const ktx2 = new KTX2Loader().setTranscoderPath('/basis/').detectSupport(renderer);
   gltfLoader = new GLTFLoader().setDRACOLoader(draco).setKTX2Loader(ktx2).setMeshoptDecoder(MeshoptDecoder);
   return gltfLoader;
@@ -39,6 +38,15 @@ function prepare(root, entry, renderer) {
     }
   });
   return { meshes: stats.meshes, triangles: stats.triangles, materials: stats.materials.size, textures: stats.textures.size };
+}
+
+/** Load (once) and return the raw glTF for a registered asset, plus its registry entry. */
+export async function loadGLTF(id, renderer) {
+  const entry = ASSETS[id];
+  if (!entry) throw new Error(`Unknown asset "${id}"`);
+  if (!cache.has(id)) cache.set(id, getLoader(renderer).loadAsync(entry.url));
+  const gltf = await cache.get(id);
+  return { gltf, entry };
 }
 
 /**

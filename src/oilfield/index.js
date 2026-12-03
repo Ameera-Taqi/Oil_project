@@ -1,0 +1,158 @@
+import * as THREE from 'three';
+import {
+  BUND, EQUIPMENT, FENCES, FOOTPRINTS, PIPELINES, POWER_LINES, PROPS, PUMPJACK_ANCHORS, SIGNS, SITE, WINDSOCKS, ZONES,
+} from './sitePlan.js';
+import { heightAt, padAt, roadDistance } from '../environment/terrain.js';
+import { StaticBatcher } from './batcher.js';
+import { placement } from './geometry.js';
+import { createPumpjackField } from './pumpjacks.js';
+import { buildPipelines } from './pipes.js';
+import { buildFences } from './fences.js';
+import { buildSigns } from './signs.js';
+import { buildPower } from './power.js';
+import { buildWindsocks } from './windsocks.js';
+
+/** Ground level for a footprint: the pad grade if on a pad, else the terrain. */
+function baseHeight(x, z) {
+  const pad = padAt(x, z);
+  return pad ? pad.level : heightAt(x, z);
+}
+
+/** Resolve world placement of every equipment item (parented items use the parent's frame). */
+function place(equipment) {
+  const byId = new Map(equipment.map((e) => [e.id, e]));
+  for (const e of equipment) {
+    if (e.parent) {
+      const p = byId.get(e.parent);
+      const [lx, lz] = e.local;
+      const c = Math.cos(p.yaw);
+      const s = Math.sin(p.yaw);
+      e.x = p.x + lx * c + lz * s;
+      e.z = p.z - lx * s + lz * c;
+    }
+    e.y = baseHeight(e.x, e.z);
+    e.matrix = placement(e.x, e.y, e.z, e.yaw ?? 0);
+  }
+  return byId;
+}
+
+/** Footprints -> world blockers: oriented boxes { cx, cz, c, s, x0, z0, x1, z1 } or circles { x, z, r }. */
+function footprints(e) {
+  const c = Math.cos(e.yaw ?? 0);
+  const s = Math.sin(e.yaw ?? 0);
+  return (FOOTPRINTS[e.prop] ?? []).map((f) => {
+    if (f.circle) {
+      const [lx, lz, r] = f.circle;
+      return { x: e.x + lx * c + lz * s, z: e.z - lx * s + lz * c, r };
+    }
+    const [x0, z0, x1, z1] = f.box;
+    return { cx: e.x, cz: e.z, c, s, x0, z0, x1, z1 };
+  });
+}
+
+/**
+ * Build the whole facility. Returns the scene group, per-frame update, walk
+ * blockers, the flare tip and audio emitter positions, and the Phase 3 equipment
+ * registry (metadata + placeholder status; no live data in Phase 2).
+ */
+export function buildOilfield(kit, { renderer }) {
+  const group = new THREE.Group();
+  group.name = 'Oilfield';
+  const batcher = new StaticBatcher();
+  const byId = place(EQUIPMENT);
+  const blockers = [];
+
+  const anchor = (id, name) => {
+    const e = byId.get(id);
+    if (!e) throw new Error(`Unknown equipment ${id}`);
+    const local = e.prop === 'Pumpjack'
+      ? new THREE.Vector3(...PUMPJACK_ANCHORS[name])
+      : kit.props.get(e.prop)?.anchors[name];
+    if (!local) throw new Error(`Unknown anchor ${id}.${name}`);
+    return local.clone().applyMatrix4(e.matrix);
+  };
+
+  // major equipment
+  const units = [];
+  for (const e of EQUIPMENT) {
+    if (e.prop === 'Pumpjack') units.push({ matrix: e.matrix, speed: e.speed ?? 1, phase: e.phase ?? 0, id: e.id });
+    else batcher.addProp(kit.props.get(e.prop), e.matrix);
+    blockers.push(...footprints(e));
+  }
+  const pumpjacks = createPumpjackField(kit, units);
+  group.add(pumpjacks.group);
+
+  // small props
+  for (const [prop, x, z, yaw] of PROPS) {
+    batcher.addProp(kit.props.get(prop), placement(x, baseHeight(x, z), z, yaw), { layer: prop === 'Barrier' ? 'main' : 'detail' });
+    if (prop === 'Barrier') {
+      blockers.push({ cx: x, cz: z, c: Math.cos(yaw), s: Math.sin(yaw), x0: -0.3, z0: -1.5, x1: 0.3, z1: 1.5 });
+    }
+  }
+
+  const ctx = { batcher, kit, anchor, heightAt, roadDistance, renderer };
+  const pipeStats = buildPipelines(PIPELINES, ctx);
+  const fences = buildFences(FENCES, BUND, ctx);
+  const signs = buildSigns(SIGNS, ctx);
+  const power = buildPower(POWER_LINES, ctx);
+  const socks = buildWindsocks(WINDSOCKS, ctx);
+  blockers.push(...power.blockers.map((b) => ({ x: b.circle[0], z: b.circle[1], r: b.circle[2] })));
+
+  const statics = batcher.build('Facility');
+  group.add(statics.group, fences.mesh, signs.mesh, power.wires, socks.mesh);
+
+  // Phase 3 hooks: metadata-only registry with a scene anchor per item
+  const registry = EQUIPMENT.map((e) => ({
+    id: e.id,
+    name: e.name,
+    type: e.type,
+    zone: e.zone,
+    zoneName: ZONES[e.zone]?.name,
+    position: { x: +e.x.toFixed(2), y: +e.y.toFixed(2), z: +e.z.toFixed(2) },
+    yaw: +(e.yaw ?? 0).toFixed(3),
+    status: e.status,
+  }));
+  const anchors = new THREE.Group();
+  anchors.name = 'EquipmentAnchors';
+  for (const r of registry) {
+    const o = new THREE.Object3D();
+    o.name = r.id;
+    o.position.set(r.position.x, r.position.y, r.position.z);
+    o.rotation.y = r.yaw;
+    o.userData.equipment = r;
+    anchors.add(o);
+  }
+  group.add(anchors);
+
+  const flareTip = anchor('FL-101', 'tip');
+  const audio = {
+    pumpjacks: units.map((u, i) => ({ id: u.id, position: anchor(u.id, 'motor'), index: i, speed: u.speed, phase: u.phase })),
+    process: [anchor('PS-101', 'suction').setY(byId.get('PS-101').y + 1.2), new THREE.Vector3(byId.get('SEP-101').x, byId.get('SEP-101').y + 2, byId.get('SEP-101').z - 5)],
+    electrical: EQUIPMENT.filter((e) => e.prop === 'ElecSkid').map((e) => new THREE.Vector3(e.x, e.y + 1.2, e.z)),
+  };
+
+  return {
+    group,
+    site: SITE,
+    registry,
+    blockers,
+    flareTip,
+    audio,
+    pumpjacks,
+    detail: statics.detail,
+    update(t, dt, shadowCentre, shadowRadius) {
+      pumpjacks.update(t, shadowCentre, shadowRadius);
+      socks.update(dt);
+    },
+    stats: {
+      batches: statics.group.children.length,
+      batchedTriangles: Math.round(batcher.stats.triangles),
+      pieces: batcher.stats.pieces,
+      pumpjacks: pumpjacks.stats,
+      pipelines: pipeStats,
+      fenceMetres: Math.round(fences.stats.metres),
+      signs: signs.count,
+      poles: power.stats.poles,
+    },
+  };
+}

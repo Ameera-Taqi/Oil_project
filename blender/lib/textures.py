@@ -100,9 +100,11 @@ def lerp(a, b, t):
 # --------------------------------------------------------------------------- material recipes
 # Each recipe returns dict(color=HxWx3, rough=HxW, metal=HxW, normal=HxWx3).
 
-def weathered_paint(size, seed, paint_hex, rust_amount=0.35, grime_amount=0.5, dust_hex='#a89274'):
+def weathered_paint(size, seed, paint_hex, rust_amount=0.35, grime_amount=0.5, dust_hex='#a89274',
+                    extra_height=None, normal_strength=1.2, gloss=0.0):
     """Industrial enamel weathered by desert exposure: dust film, sun-faded patches,
-    sparse chips and rust blooms. Streaks are kept faint so the paint never reads as wood."""
+    sparse chips and rust blooms. Streaks are kept faint so the paint never reads as wood.
+    `extra_height` adds formed relief (e.g. cladding ribs) to the normal map."""
     paint = hex_rgb(paint_hex)
     variation = fbm(size, seed + 1, beta=2.6, low_cut=1)
     grime = fbm(size, seed + 2, beta=2.2, scale=(1.0, 0.35), low_cut=1)
@@ -125,15 +127,45 @@ def weathered_paint(size, seed, paint_hex, rust_amount=0.35, grime_amount=0.5, d
     bare = hex_rgb('#8e8f8c') * (0.9 + 0.2 * fine[..., None])
     col = lerp(col, bare, scr * (1 - rust_mask))
 
-    rough = 0.48 + 0.1 * variation + 0.3 * dust_mask
+    rough = 0.48 - gloss + 0.1 * variation + 0.3 * dust_mask
     rough = rough * (1 - rust_mask) + (0.85 + 0.1 * fine) * rust_mask
     rough = rough * (1 - chips) + 0.7 * chips
     rough = rough * (1 - scr) + 0.35 * scr
     metal = np.clip(scr * (1 - rust_mask), 0, 1) * 0.9
 
     height = 0.35 * fine + 0.6 * rust_mask * (0.5 + fine) - 0.5 * chips - 0.3 * scr + 0.1 * variation
-    return dict(color=np.clip(col, 0, 1), rough=np.clip(rough, 0, 1), metal=metal,
-                normal=normal_from_height(height, 1.2))
+    if extra_height is not None:
+        height = height + extra_height
+    return dict(color=np.clip(col, 0, 1), rough=np.clip(rough, 0.05, 1), metal=metal,
+                normal=normal_from_height(height, normal_strength))
+
+
+def ribs(size, pitch_px, flat=0.45):
+    """Trapezoidal sheet-metal ribs varying along u (columns), constant along v."""
+    u = (np.arange(size) % pitch_px) / pitch_px
+    tri = np.abs(u - 0.5) * 2
+    prof = smoothstep(flat * 0.5, flat * 0.5 + 0.25, 1 - tri)
+    return np.repeat(prof[None, :], size, 0).astype(np.float32) * 2.5
+
+
+def cladding(size, seed, paint_hex='#d9d3c3'):
+    """Ribbed, painted steel sheet for portable cabins and shade roofs."""
+    return weathered_paint(size, seed, paint_hex, rust_amount=0.12, grime_amount=0.75,
+                           extra_height=ribs(size, size // 8), normal_strength=1.6)
+
+
+def galvanized(size, seed):
+    """Hot-dip galvanized steel: spangle mottling, dull zinc, dusty."""
+    spangle = fbm(size, seed + 1, beta=0.9, low_cut=12)
+    var = fbm(size, seed + 2, beta=2.2, low_cut=2)
+    dust = smoothstep(0.45, 0.9, fbm(size, seed + 3, beta=2.0, scale=(1.0, 0.4), low_cut=1))
+    col = hex_rgb('#9ea2a3') * (0.85 + 0.18 * spangle[..., None] + 0.08 * var[..., None])
+    col = lerp(col, hex_rgb('#a89274'), dust * 0.35)
+    rough = 0.42 + 0.18 * spangle + 0.25 * dust
+    metal = 0.85 - 0.4 * dust
+    height = 0.2 * spangle + 0.1 * var
+    return dict(color=np.clip(col, 0, 1), rough=np.clip(rough, 0, 1), metal=np.clip(metal, 0, 1),
+                normal=normal_from_height(height, 0.5))
 
 
 def dark_steel(size, seed):
@@ -228,6 +260,22 @@ def save_image(img, path, file_format='PNG', quality=92):
     img.source = 'FILE'
     img.reload()
     return img
+
+
+def downsample(img, f):
+    """Box-filter by an integer factor (keeps tiling: sizes are powers of two)."""
+    if f <= 1:
+        return img
+    h, w = img.shape[:2]
+    return img.reshape(h // f, f, w // f, f, *img.shape[2:]).mean(axis=(1, 3)).astype(np.float32)
+
+
+def downsample_normal(nmap, f):
+    if f <= 1:
+        return nmap
+    n = downsample(nmap * 2.0 - 1.0, f)
+    n /= np.maximum(np.linalg.norm(n, axis=-1, keepdims=True), 1e-6)
+    return (n * 0.5 + 0.5).astype(np.float32)
 
 
 def orm(tex):
