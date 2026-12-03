@@ -1,0 +1,106 @@
+"""Reusable glTF-compatible PBR materials backed by procedural textures.
+
+Node layouts follow the patterns the Blender glTF exporter recognises:
+  Image -> Base Color, Image(ORM) -> Separate Color -> G: Roughness, B: Metallic,
+  Image(normal) -> Normal Map -> Normal.
+Generated textures are written to `tex_dir` so the .blend stays editable.
+"""
+import os
+import bpy
+
+from . import textures as T
+
+_cache = {}
+
+
+def _image(name, data, tex_dir, colorspace, fmt='PNG'):
+    key = ('img', name)
+    if key in _cache:
+        return _cache[key]
+    img = T.to_blender_image(name, data, colorspace)
+    ext = 'png' if fmt == 'PNG' else 'jpg'
+    T.save_image(img, os.path.join(tex_dir, f'{name}.{ext}'), fmt)
+    _cache[key] = img
+    return img
+
+
+def texture_set(name, recipe, size, seed, tex_dir, **kw):
+    key = ('set', name)
+    if key not in _cache:
+        tex = recipe(size, seed, **kw)
+        _cache[key] = dict(
+            color=_image(f'{name}_color', tex['color'], tex_dir, 'sRGB'),
+            orm=_image(f'{name}_orm', T.orm(tex), tex_dir, 'Non-Color'),
+            normal=_image(f'{name}_normal', tex['normal'], tex_dir, 'Non-Color'),
+        )
+    return _cache[key]
+
+
+def pbr(name, maps=None, color=(0.8, 0.8, 0.8), roughness=0.5, metallic=0.0, normal_strength=1.0):
+    mat = bpy.data.materials.get(name)
+    if mat is not None:
+        return mat
+    mat = bpy.data.materials.new(name)
+    mat.use_backface_culling = True  # exported as single-sided: halves overdraw on Quest
+    mat.use_nodes = True
+    nt = mat.node_tree
+    nt.nodes.clear()
+    out = nt.nodes.new('ShaderNodeOutputMaterial')
+    out.location = (400, 0)
+    bsdf = nt.nodes.new('ShaderNodeBsdfPrincipled')
+    bsdf.location = (100, 0)
+    nt.links.new(bsdf.outputs['BSDF'], out.inputs['Surface'])
+    bsdf.inputs['Base Color'].default_value = (*color, 1.0)
+    bsdf.inputs['Roughness'].default_value = roughness
+    bsdf.inputs['Metallic'].default_value = metallic
+
+    if maps:
+        uv = nt.nodes.new('ShaderNodeUVMap')
+        uv.location = (-900, 0)
+        uv.uv_map = 'UVMap'
+
+        def img_node(img, y):
+            n = nt.nodes.new('ShaderNodeTexImage')
+            n.image = img
+            n.location = (-600, y)
+            nt.links.new(uv.outputs['UV'], n.inputs['Vector'])
+            return n
+
+        c = img_node(maps['color'], 300)
+        nt.links.new(c.outputs['Color'], bsdf.inputs['Base Color'])
+
+        o = img_node(maps['orm'], 0)
+        sep = nt.nodes.new('ShaderNodeSeparateColor')
+        sep.location = (-300, 0)
+        nt.links.new(o.outputs['Color'], sep.inputs['Color'])
+        nt.links.new(sep.outputs['Green'], bsdf.inputs['Roughness'])
+        nt.links.new(sep.outputs['Blue'], bsdf.inputs['Metallic'])
+
+        n = img_node(maps['normal'], -300)
+        nm = nt.nodes.new('ShaderNodeNormalMap')
+        nm.location = (-300, -300)
+        nm.inputs['Strength'].default_value = normal_strength
+        nt.links.new(n.outputs['Color'], nm.inputs['Color'])
+        nt.links.new(nm.outputs['Normal'], bsdf.inputs['Normal'])
+    return mat
+
+
+def industrial_library(tex_dir, quality='high'):
+    """The shared oilfield material palette. Returns {key: bpy.types.Material}."""
+    hi = 1024 if quality == 'high' else 512
+    lo = 512 if quality == 'high' else 256
+    teal = texture_set('paint_teal', T.weathered_paint, hi, 11, tex_dir, paint_hex='#405c63', rust_amount=0.3)
+    yellow = texture_set('paint_yellow', T.weathered_paint, hi, 23, tex_dir, paint_hex='#c4952c', rust_amount=0.32,
+                         grime_amount=0.55)
+    grey = texture_set('paint_grey', T.weathered_paint, lo, 37, tex_dir, paint_hex='#7d8184', rust_amount=0.2)
+    steel = texture_set('steel_dark', T.dark_steel, lo, 41, tex_dir)
+    conc = texture_set('concrete', T.concrete, hi, 53, tex_dir)
+    return {
+        'paint_teal': pbr('M_PaintTeal', teal),
+        'paint_yellow': pbr('M_PaintYellow', yellow),
+        'paint_grey': pbr('M_PaintGrey', grey),
+        'steel': pbr('M_SteelDark', steel),
+        'concrete': pbr('M_Concrete', conc, normal_strength=0.8),
+        'chrome': pbr('M_PolishedSteel', None, color=(0.75, 0.75, 0.74), roughness=0.18, metallic=1.0),
+        'rubber': pbr('M_Rubber', None, color=(0.04, 0.04, 0.04), roughness=0.75, metallic=0.0),
+    }

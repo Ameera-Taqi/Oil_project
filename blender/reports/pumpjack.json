@@ -1,0 +1,160 @@
+{
+  "glb": "public/assets/models/pumpjack.glb",
+  "glb_bytes": 9701540,
+  "glb_mb": 9.25,
+  "triangles_total": 21436,
+  "objects": {
+    "Static": {
+      "triangles": 14940,
+      "materials": [
+        "M_Concrete",
+        "M_SteelDark",
+        "M_PaintTeal",
+        "M_PaintYellow",
+        "M_PaintGrey",
+        "M_Rubber"
+      ]
+    },
+    "Crank": {
+      "triangles": 2068,
+      "materials": [
+        "M_PaintTeal",
+        "M_SteelDark",
+        "M_PaintYellow",
+        "M_PolishedSteel"
+      ]
+    },
+    "WalkingBeam": {
+      "triangles": 3168,
+      "materials": [
+        "M_PaintTeal",
+        "M_SteelDark",
+        "M_PolishedSteel",
+        "M_PaintYellow"
+      ]
+    },
+    "Pitman": {
+      "triangles": 912,
+      "materials": [
+        "M_SteelDark",
+        "M_PaintTeal"
+      ]
+    },
+    "RodString": {
+      "triangles": 308,
+      "materials": [
+        "M_SteelDark",
+        "M_PolishedSteel"
+      ]
+    },
+    "Bridle": {
+      "triangles": 40,
+      "materials": [
+        "M_SteelDark"
+      ]
+    }
+  },
+  "material_count": 7,
+  "materials": [
+    "M_Concrete",
+    "M_PaintGrey",
+    "M_PaintTeal",
+    "M_PaintYellow",
+    "M_PolishedSteel",
+    "M_Rubber",
+    "M_SteelDark"
+  ],
+  "textures": {
+    "concrete_color": [
+      1024,
+      1024
+    ],
+    "concrete_orm": [
+      1024,
+      1024
+    ],
+    "concrete_normal": [
+      1024,
+      1024
+    ],
+    "steel_dark_color": [
+      512,
+      512
+    ],
+    "steel_dark_orm": [
+      512,
+      512
+    ],
+    "steel_dark_normal": [
+      512,
+      512
+    ],
+    "paint_teal_color": [
+      1024,
+      1024
+    ],
+    "paint_teal_orm": [
+      1024,
+      1024
+    ],
+    "paint_teal_normal": [
+      1024,
+      1024
+    ],
+    "paint_yellow_color": [
+      1024,
+      1024
+    ],
+    "paint_yellow_orm": [
+      1024,
+      1024
+    ],
+    "paint_yellow_normal": [
+      1024,
+      1024
+    ],
+    "paint_grey_color": [
+      512,
+      512
+    ],
+    "paint_grey_orm": [
+      512,
+      512
+    ],
+    "paint_grey_normal": [
+      512,
+      512
+    ]
+  },
+  "texture_count": 15,
+  "asset": "Pumpjack",
+  "real_world_scale": "metres (1 unit = 1 m)",
+  "overall_length_m": 10.5,
+  "pivot_height_m": 5.599999904632568,
+  "stroke_length_m": 2.322,
+  "strokes_per_minute": 10.0,
+  "cycle_seconds": 6.0,
+  "beam_swing_deg": 38.01,
+  "pitman_length_m": 2.9362,
+  "crank_radius_m": 0.95,
+  "animated_nodes": [
+    "Crank",
+    "WalkingBeam",
+    "Pitman",
+    "RodString",
+    "Bridle"
+  ],
+  "clip": "Pumpjack",
+  "vertex_ao_baked": true,
+  "draco": true,
+  "ktx2": true,
+  "previews": [
+    "blender/previews/pumpjack/hero_three_quarter.png",
+    "blender/previews/pumpjack/side_profile.png",
+    "blender/previews/pumpjack/rear_three_quarter.png",
+    "blender/previews/pumpjack/crank_detail.png",
+    "blender/previews/pumpjack/horsehead_detail.png"
+  ],
+  "build_seconds": 21.4,
+  "blend": "blender/source/pumpjack.blend"
+}

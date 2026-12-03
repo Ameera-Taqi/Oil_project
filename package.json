@@ -7,13 +7,23 @@
     "dev": "vite --host 127.0.0.1 --port 5173",
     "build": "vite build",
     "preview": "vite preview --host 127.0.0.1 --port 5173",
-    "tunnel": "cloudflared tunnel --url http://127.0.0.1:5173"
+    "tunnel": "cloudflared tunnel --url http://127.0.0.1:5173",
+    "lint": "eslint .",
+    "assets": "node scripts/blender.mjs",
+    "assets:pumpjack": "node scripts/blender.mjs pumpjack",
+    "assets:textures": "node scripts/blender.mjs desert_textures",
+    "assets:validate": "gltf-transform validate public/assets/models/pumpjack.glb && gltf-transform inspect public/assets/models/pumpjack.glb",
+    "check": "npm run lint && npm run build"
   },
   "dependencies": {
     "three": "^0.187.0"
   },
   "devDependencies": {
+    "@eslint/js": "^9.39.5",
+    "@gltf-transform/cli": "^4.5.1",
     "cloudflared": "^0.9.0",
+    "eslint": "^9.39.5",
+    "globals": "^17.15.0",
     "vite": "^8.4.1"
   }
 }

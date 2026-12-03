@@ -1,0 +1,56 @@
+{
+  "objects": [],
+  "textures": {
+    "sand_color": {
+      "path": "public/assets/textures/sand_color.jpg",
+      "size": [
+        1024,
+        1024
+      ],
+      "bytes": 248566
+    },
+    "sand_normal": {
+      "path": "public/assets/textures/sand_normal.jpg",
+      "size": [
+        1024,
+        1024
+      ],
+      "bytes": 346364
+    },
+    "sand_rough": {
+      "path": "public/assets/textures/sand_rough.jpg",
+      "size": [
+        1024,
+        1024
+      ],
+      "bytes": 72177
+    },
+    "gravel_color": {
+      "path": "public/assets/textures/gravel_color.jpg",
+      "size": [
+        1024,
+        1024
+      ],
+      "bytes": 126121
+    },
+    "gravel_normal": {
+      "path": "public/assets/textures/gravel_normal.jpg",
+      "size": [
+        1024,
+        1024
+      ],
+      "bytes": 239698
+    },
+    "gravel_rough": {
+      "path": "public/assets/textures/gravel_rough.jpg",
+      "size": [
+        1024,
+        1024
+      ],
+      "bytes": 76136
+    }
+  },
+  "meta": {
+    "asset": "DesertTextures"
+  }
+}

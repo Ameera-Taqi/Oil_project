@@ -2,3 +2,8 @@ node_modules/
 dist/
 .DS_Store
 *.log
+
+# Blender: backups and regenerated texture sources (rebuilt by `npm run assets`)
+*.blend1
+blender/textures/
+__pycache__/
