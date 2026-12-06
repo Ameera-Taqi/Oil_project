@@ -7,8 +7,11 @@
  * consistent when equipment moves.
  */
 
+import { BRAND, fullTitle } from '../config/branding.js';
+
 export const SITE = {
-  name: 'EcoOil Virtual Oilfield',
+  name: fullTitle(),
+  brand: BRAND.name,
   designation: 'Fictional simulation site — not a real facility',
   center: { x: 25, z: -70 },
   walkRadius: 330,
@@ -55,6 +58,9 @@ export const ROADS = [
   { id: 'R-W04', width: 5, points: [[110, -112], [114, -92], [117, -70]] },
   { id: 'R-W05', width: 5, points: [[110, -112], [116, -128], [120, -138]] },
   { id: 'R-W07', width: 5, points: [[110, -112], [130, -116], [144, -109]] },
+  // inside GC-1: gate -> process area / tank farm, with a spur to the control room parking
+  { id: 'R-GC-IN', width: 5, points: [[46, -66], [46.4, -80], [46.8, -102]] },
+  { id: 'R-GC-CR', width: 4.5, points: [[46.4, -80], [58, -81], [68, -82.5]] },
 ];
 
 /** Informal vehicle tracks across open desert (faint tyre ruts). */
@@ -84,6 +90,10 @@ export const ENTRANCE = {
   dashes: { from: -24, to: -60 },
   stopLine: { z: -61.6 },
   legend: { z: -58.6 },
+  // facility name wall left of the gate, angled toward arriving visitors (text from config/branding.js)
+  monument: { x: 31, z: -65.2, face: 0.45, w: 6.4, h: 1.9, base: 0.55 },
+  // vehicle barrier arm just past the stop line; pedestrians pass east of the arm's rest post
+  boom: { x: 42.0, z: -62.6, length: 6.3, height: 0.98 },
 };
 
 const status = (state = 'operational') => ({ state, source: 'placeholder', note: 'Phase 3 will bind live/simulated values' });
@@ -225,7 +235,7 @@ export const BUND = { x0: 4, z0: -137, x1: 85, z1: -111, height: 1.0, thickness:
 /** Small props: [prop, x, z, yaw]. */
 export const PROPS = [
   ['Barrier', 8.6, -7.6, Math.PI / 2], ['Barrier', 11.6, -7.6, Math.PI / 2],
-  ['Barrier', 37.5, -64.5, Math.PI / 2], ['Barrier', 54.5, -64.5, Math.PI / 2],
+  ['Barrier', 37.5, -64.5, Math.PI / 2], ['Barrier', 54.5, -64.5, Math.PI / 2], ['Barrier', 49.5, -58.0, -0.14],
   ['Barrier', -31, -167.5, 0], ['Barrier', -31, -182.5, 0],
   ['Barrier', 145.5, -100.2, 0],
   ['Cone', 44.2, -63.8, 0], ['Cone', 47.8, -63.8, 0], ['Cone', 10.2, -5.2, 0],
@@ -242,7 +252,14 @@ export const WINDSOCKS = [[4, -72], [84, 12], [-36, -163]];
  */
 export const SIGNS = [
   { id: 'SG-ENTRY', x: 128, z: 26.5, face: Math.PI / 2 + 0.25, w: 2.4, h: 1.2, style: 'blue',
-    title: 'EcoOil Virtual Oilfield', ar: 'حقل إيكو أويل الافتراضي', lines: ['Fictional simulation site', 'Authorised visitors only'] },
+    title: `${BRAND.name} ${BRAND.product}`, ar: `${BRAND.nameAr} · ${BRAND.productAr}`, lines: ['Fictional simulation site', 'Authorised visitors only'] },
+  // direction signs at junctions; arrows are relative to the approaching driver
+  { id: 'SG-DIR-MAIN', x: 39, z: 1.4, face: Math.PI / 2, w: 1.7, h: 1.05, style: 'direction',
+    lines: [['right', 'Gathering Centre GC-1', 'مركز التجميع'], ['right', 'Flare area FL-1', 'منطقة الشعلة'], ['up', 'Well pads A · B · F', 'منصات الآبار']] },
+  { id: 'SG-DIR-OC', x: 72.5, z: 4.2, face: Math.PI / 2, w: 1.7, h: 0.8, style: 'direction',
+    lines: [['left', 'Operations Compound OC-1', 'المجمع التشغيلي'], ['up', 'GC-1 · Well pads', 'مركز التجميع']] },
+  { id: 'SG-DIR-GC', x: 42.4, z: -77.2, face: 0.05, w: 1.7, h: 1.05, style: 'direction',
+    lines: [['right', 'Control room · Pumps', 'غرفة التحكم'], ['up', 'Tank farm TK-101–104', 'الخزانات'], ['left', 'Separators · Manifold', 'الفواصل']] },
   { id: 'SG-SPEED', x: 152, z: 27.5, face: Math.PI / 2, w: 0.8, h: 0.8, style: 'speed', title: '20' },
   { id: 'SG-OC', x: 61, z: 7.4, face: Math.PI, w: 1.6, h: 0.8, style: 'blue', title: 'Operations Compound OC-1', ar: 'المجمع التشغيلي', lines: ['Site office · Workshop · Muster point'] },
   { id: 'SG-MUSTER', x: 47.5, z: 26, face: Math.PI / 2, w: 0.9, h: 0.9, style: 'muster', title: 'Assembly point', ar: 'نقطة التجمع' },

@@ -5,9 +5,10 @@ import * as THREE from 'three';
  * asset stats. Desktop: DOM overlay. VR: wrist panel on the left controller grip,
  * toggled with the X button (left controller, gamepad button 4).
  */
-export function createDiagnostics(renderer) {
+export function createDiagnostics(renderer, { visible = false } = {}) {
   const dom = document.createElement('pre');
   dom.id = 'diagnostics';
+  dom.classList.toggle('show', visible);
   Object.assign(dom.style, {
     position: 'fixed', top: '12px', right: '12px', margin: 0, padding: '8px 10px',
     background: 'rgba(8,12,20,0.72)', color: '#d6e2ee', font: '12px/1.45 ui-monospace, Menlo, monospace',
@@ -30,7 +31,11 @@ export function createDiagnostics(renderer) {
   panel.renderOrder = 999;
   panel.position.set(0, 0.06, 0.02);
   panel.rotation.x = -0.9;
-  panel.visible = true;
+  panel.visible = visible;
+  const setVisible = (v) => {
+    panel.visible = v;
+    dom.classList.toggle('show', v);
+  };
 
   const info = { asset: null, framebufferScale: '-', extra: {} };
   let frames = 0;
@@ -78,13 +83,17 @@ export function createDiagnostics(renderer) {
     text.slice(1).filter((l) => VR_LINES.test(l)).slice(0, 10)
       .forEach((l, i) => ctx.fillText(l.length > 46 ? `${l.slice(0, 45)}…` : l, 16, 76 + i * 28));
     ctx.fillStyle = '#7d8590';
-    ctx.fillText('X diagnostics · Y sound · R-stick click: turn mode', 16, H - 14);
+    ctx.fillText('X stats · Y sound · B entrance · R-click turn', 16, H - 14);
     tex.needsUpdate = true;
   }
 
   return {
     panel,
     info,
+    get visible() {
+      return panel.visible;
+    },
+    setVisible,
     attachTo(grip) {
       grip.add(panel);
     },
@@ -97,7 +106,7 @@ export function createDiagnostics(renderer) {
         for (const src of session.inputSources) {
           if (src.handedness !== 'left' || !src.gamepad) continue;
           const pressed = !!src.gamepad.buttons[4]?.pressed;
-          if (pressed && !lastButton) panel.visible = !panel.visible;
+          if (pressed && !lastButton) setVisible(!panel.visible);
           lastButton = pressed;
         }
       }

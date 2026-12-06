@@ -11,8 +11,12 @@ import { SITE } from '../oilfield/sitePlan.js';
 export const SPAWN = new THREE.Vector3(44.4, 0, -46);
 export const SPAWN_LOOK_AT = new THREE.Vector3(43.5, 0, -100);
 
-/** Desktop start: a few metres behind the VR spawn at eye level, orbiting a point inside the facility. */
-export const DESKTOP_START = { pos: [47.6, 2.1, -36.5], target: [42.5, 5, -96] };
+/**
+ * Desktop start: just behind the VR arrival point, slightly above eye level, framing
+ * the entrance wall, guard booth and barrier with the process area, tank farm and
+ * flare beyond. Orbits a point inside the facility.
+ */
+export const DESKTOP_START = { pos: [49.2, 2.9, -41.5], target: [37.2, 4.0, -96], fov: 58 };
 
 /** Info station (month panel + chart): left of the road, angled toward the arrival point. */
 export const STATION_POSITION = new THREE.Vector3(38.4, 0, -50.2);

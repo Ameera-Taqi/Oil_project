@@ -3,14 +3,13 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>EcoOil VR — Virtual Oilfield</title>
+    <title>EcoOil Virtual Oilfield — WebXR</title>
     <style>
       html, body { margin: 0; height: 100%; overflow: hidden; background: #0b1020; font-family: system-ui, sans-serif; }
-      #hint { position: fixed; top: 12px; left: 12px; color: #cfd8e3; font-size: 14px; max-width: 360px; line-height: 1.4; }
+      canvas { display: block; touch-action: none; }
     </style>
   </head>
   <body>
-    <div id="hint">EcoOil Virtual Oilfield (fictional site and data). Desktop: drag to orbit, scroll to zoom, arrow keys change month, <b>M</b> toggles sound (slider sets volume). Press <b>Enter VR</b> below. In VR: left stick to walk (click to hurry), right stick to turn (click: smooth / snap), trigger / grip for next / previous month, X diagnostics, Y sound.</div>
     <script type="module" src="/src/main.js"></script>
   </body>
 </html>

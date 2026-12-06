@@ -97,7 +97,17 @@ export function buildPower(lines, { batcher, kit, heightAt, roadDistance, anchor
 
   const geometry = new THREE.BufferGeometry();
   geometry.setAttribute('position', new THREE.Float32BufferAttribute(wire, 3));
-  const wires = new THREE.LineSegments(geometry, new THREE.LineBasicMaterial({ color: 0x2b2a28, transparent: true, opacity: 0.85 }));
+  const wireMat = new THREE.LineBasicMaterial({ color: 0x2b2a28, transparent: true, opacity: 0.85 });
+  // 1 px lines keep full weight at any range; fade them so far spans read as thin wire, not ink
+  wireMat.onBeforeCompile = (s) => {
+    s.vertexShader = s.vertexShader
+      .replace('#include <common>', '#include <common>\nvarying float vDepth;')
+      .replace('#include <project_vertex>', '#include <project_vertex>\nvDepth = -mvPosition.z;');
+    s.fragmentShader = s.fragmentShader
+      .replace('#include <common>', '#include <common>\nvarying float vDepth;')
+      .replace('#include <opaque_fragment>', 'diffuseColor.a *= clamp(1.3 - vDepth / 140.0, 0.28, 1.0);\n#include <opaque_fragment>');
+  };
+  const wires = new THREE.LineSegments(geometry, wireMat);
   wires.name = 'PowerConductors';
   wires.matrixAutoUpdate = false;
   return { wires, blockers, stats: { poles: poles.size } };

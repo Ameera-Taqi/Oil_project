@@ -2,9 +2,9 @@ import * as THREE from 'three';
 import { box, cylinder, placement } from './geometry.js';
 
 const ATLAS_W = 2048;
-const ATLAS_H = 2048;
+const ATLAS_H = 2560;
 const COLS = 4;
-const ROWS = 8;
+const ROWS = 10;
 const FONT = '"Helvetica Neue", Arial, "Noto Sans Arabic", "Geeza Pro", sans-serif';
 
 function fitText(g, text, size, maxW, weight = '') {
@@ -13,6 +13,25 @@ function fitText(g, text, size, maxW, weight = '') {
     g.font = `${weight} ${s}px ${FONT}`;
     s -= 2;
   } while (g.measureText(text).width > maxW && s > 10);
+}
+
+/** Road-sign arrow centred at (cx, cy), `size` tall, pointing 'up' | 'left' | 'right'. */
+function arrow(g, cx, cy, size, dir) {
+  g.save();
+  g.translate(cx, cy);
+  g.rotate({ up: 0, right: Math.PI / 2, left: -Math.PI / 2 }[dir] ?? 0);
+  const s = size / 2;
+  g.beginPath();
+  g.moveTo(0, -s);
+  g.lineTo(s * 0.78, -s * 0.12);
+  g.lineTo(s * 0.26, -s * 0.12);
+  g.lineTo(s * 0.26, s);
+  g.lineTo(-s * 0.26, s);
+  g.lineTo(-s * 0.26, -s * 0.12);
+  g.lineTo(-s * 0.78, -s * 0.12);
+  g.closePath();
+  g.fill();
+  g.restore();
 }
 
 function ringSign(g, w, h, draw) {
@@ -142,6 +161,34 @@ function paint(g, s, w, h) {
     (s.lines ?? []).forEach((line, k) => {
       fitText(g, line, h * 0.085, w - left - pad);
       g.fillText(line, left, h * 0.65 + k * h * 0.12);
+    });
+  } else if (s.style === 'direction') {
+    // junction sign: one row per destination, arrow + English left, Arabic right
+    g.fillStyle = '#1d4f91';
+    g.fillRect(0, 0, w, h);
+    g.strokeStyle = '#ffffff';
+    g.lineWidth = h * 0.02;
+    g.strokeRect(pad * 0.5, pad * 0.5, w - pad, h - pad);
+    const rows = s.lines.length;
+    const rh = (h - pad * 2) / rows;
+    s.lines.forEach(([dir, en, ar], k) => {
+      const cy = pad + rh * (k + 0.5);
+      g.fillStyle = '#ffffff';
+      arrow(g, pad + rh * 0.42, cy, rh * 0.62, dir);
+      g.textBaseline = 'middle';
+      g.textAlign = 'left';
+      const left = pad + rh * 0.95;
+      fitText(g, en, rh * 0.34, w * 0.56 - left, 'bold');
+      g.fillText(en, left, cy);
+      g.textAlign = 'right';
+      g.direction = 'rtl';
+      fitText(g, ar, rh * 0.32, w * 0.36, 'bold');
+      g.fillText(ar, w - pad * 1.2, cy);
+      g.direction = 'ltr';
+      if (k < rows - 1) {
+        g.fillStyle = 'rgba(255,255,255,0.45)';
+        g.fillRect(pad * 1.2, pad + rh * (k + 1) - h * 0.004, w - pad * 2.4, h * 0.008);
+      }
     });
   } else if (s.style === 'muster') {
     g.fillStyle = '#16794a';

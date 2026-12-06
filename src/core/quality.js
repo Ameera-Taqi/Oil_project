@@ -43,7 +43,13 @@ export function framebufferScale(profile) {
 /**
  * Directional sun whose shadow frustum follows the viewer, snapped to shadow
  * texels so static shadows do not shimmer while walking.
+ *
+ * The shadow map is cached: the frustum only recentres once the viewer has
+ * drifted RECENTRE x extent from its centre, and `dirty` reports when the map
+ * must be redrawn (moved, resized or explicitly invalidated). The caller adds
+ * a reduced refresh rate for animated casters.
  */
+const RECENTRE = 0.15;
 export function createSun(scene, sunDirection, profile) {
   const sun = new THREE.DirectionalLight(0xffcf9e, 7.5);
   sun.castShadow = true;
@@ -58,7 +64,9 @@ export function createSun(scene, sunDirection, profile) {
   const lightRot = new THREE.Matrix4().lookAt(new THREE.Vector3(), sunDirection.clone().negate(), new THREE.Vector3(0, 1, 0));
   const inv = lightRot.clone().invert();
   const p = new THREE.Vector3();
+  const aim = new THREE.Vector3(Infinity, 0, 0);
   let extent = 0;
+  let dirty = true;
 
   return {
     light: sun,
@@ -67,21 +75,36 @@ export function createSun(scene, sunDirection, profile) {
     get extent() {
       return extent;
     },
+    /** True once after the shadow map needs a redraw. */
+    takeDirty() {
+      const d = dirty;
+      dirty = false;
+      return d;
+    },
+    invalidate() {
+      dirty = true;
+    },
     setExtent(e) {
       if (e === extent) return;
       extent = e;
       Object.assign(cam, { left: -e, right: e, top: e, bottom: -e });
       cam.updateProjectionMatrix();
+      aim.set(Infinity, 0, 0);
+      dirty = true;
     },
     setMapSize(size) {
       if (sun.shadow.mapSize.x === size) return;
       sun.shadow.mapSize.set(size, size);
       sun.shadow.map?.dispose();
       sun.shadow.map = null;
+      dirty = true;
     },
     follow(viewer, forward) {
       // centre the frustum a little ahead of the viewer, where shadows are looked at
       p.copy(viewer).addScaledVector(forward, extent * 0.35);
+      if (p.distanceToSquared(aim) < (extent * RECENTRE) ** 2) return;
+      aim.copy(p);
+      dirty = true;
       p.applyMatrix4(inv);
       const texel = (extent * 2) / sun.shadow.mapSize.x;
       p.x = Math.round(p.x / texel) * texel;
@@ -123,6 +146,7 @@ export function createAdaptiveQuality({ renderer, profile, sun, shrubs, detail, 
     state.detailDistance = profile.detailDistance * L.detail;
     if (shrubs) shrubs.castShadow = L.shrubShadows;
     sun.setMapSize(Math.round(profile.shadowMapSize * L.shadowScale));
+    sun.invalidate();
     if (renderer.xr.isPresenting) renderer.xr.setFoveation(L.foveation);
     else renderer.setPixelRatio(Math.min(window.devicePixelRatio, profile.pixelRatioCap) * L.pixel);
   }

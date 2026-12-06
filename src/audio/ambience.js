@@ -186,7 +186,7 @@ function strokeReversals(clip) {
 const VOLUME_KEY = 'ecooil.volume';
 const FADE = 0.35; // s, time constant for mute / unmute / volume ramps
 
-export function createAmbience({ camera, renderer, scene, emitters, clip, flare, getTime }) {
+export function createAmbience({ camera, renderer, scene, emitters, clip, flare, getTime, mount = null }) {
   let listener = null;
   let started = false;
   let muted = false;
@@ -194,18 +194,23 @@ export function createAmbience({ camera, renderer, scene, emitters, clip, flare,
   if (!Number.isFinite(volume)) volume = 0.7;
   const sources = { wind: null, pumpjacks: [], flare: null, other: [] };
 
-  const panel = document.createElement('div');
-  panel.id = 'sound-panel';
-  Object.assign(panel.style, {
-    position: 'fixed', left: '12px', bottom: '12px', zIndex: 10, display: 'flex', alignItems: 'center', gap: '10px',
-    padding: '6px 10px', borderRadius: '6px', border: '1px solid rgba(255,255,255,0.35)', background: 'rgba(8,12,20,0.72)',
-    color: '#d6e2ee', font: '13px/1.2 system-ui, sans-serif',
-  });
+  // standalone panel, or controls placed into a host element (the presentation overlay)
+  const panel = mount ?? document.createElement('div');
+  if (!mount) {
+    panel.id = 'sound-panel';
+    Object.assign(panel.style, {
+      position: 'fixed', left: '12px', bottom: '12px', zIndex: 10, display: 'flex', alignItems: 'center', gap: '10px',
+      padding: '6px 10px', borderRadius: '6px', border: '1px solid rgba(255,255,255,0.35)', background: 'rgba(8,12,20,0.72)',
+      color: '#d6e2ee', font: '13px/1.2 system-ui, sans-serif',
+    });
+  }
   const button = document.createElement('button');
   button.id = 'sound-toggle';
-  Object.assign(button.style, {
-    padding: '2px 4px', border: 'none', background: 'transparent', color: 'inherit', font: 'inherit', cursor: 'pointer',
-  });
+  if (!mount) {
+    Object.assign(button.style, {
+      padding: '2px 4px', border: 'none', background: 'transparent', color: 'inherit', font: 'inherit', cursor: 'pointer',
+    });
+  }
   const slider = document.createElement('input');
   slider.id = 'sound-volume';
   slider.type = 'range';
@@ -214,11 +219,17 @@ export function createAmbience({ camera, renderer, scene, emitters, clip, flare,
   slider.value = String(Math.round(volume * 100));
   slider.title = 'Master volume';
   slider.setAttribute('aria-label', 'Master volume');
-  slider.style.width = '96px';
+  if (!mount) slider.style.width = '96px';
   panel.append(button, slider);
-  document.body.appendChild(panel);
+  if (!mount) document.body.appendChild(panel);
   const label = () => {
-    button.textContent = !started ? 'Sound: off (click to enable)' : muted ? 'Sound: muted (M)' : 'Sound: on (M to mute)';
+    if (mount) {
+      button.textContent = !started ? 'Sound off' : muted ? 'Muted' : 'Sound on';
+      button.title = !started ? 'Enable sound (M)' : muted ? 'Unmute (M)' : 'Mute (M)';
+    } else {
+      button.textContent = !started ? 'Sound: off (click to enable)' : muted ? 'Sound: muted (M)' : 'Sound: on (M to mute)';
+    }
+    button.setAttribute('aria-pressed', String(started && !muted));
     slider.style.opacity = started && !muted ? '1' : '0.5';
   };
   label();

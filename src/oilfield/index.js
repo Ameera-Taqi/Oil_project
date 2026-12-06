@@ -124,13 +124,15 @@ export function buildOilfield(kit, { renderer, lodDistance = 90 }) {
   blockers.push(...fences.blockers, ...entrance.blockers);
 
   const b = ENTRANCE.booth;
+  const mo = ENTRANCE.monument;
   const shadows = buildContactShadows([
     ...EQUIPMENT.map(contactShadow).filter(Boolean),
     { x: b.x, z: b.z, y: heightAt(b.x, b.z), yaw: 0, w: b.sx + 1.6, d: b.sz + 1.6, round: false, strength: 0.45 },
+    { x: mo.x, z: mo.z, y: heightAt(mo.x, mo.z), yaw: mo.face, w: mo.w + 2.2, d: 2.2, round: false, strength: 0.4 },
   ]);
 
   const statics = batcher.build('Facility');
-  group.add(statics.group, fences.mesh, signs.mesh, power.wires, socks.mesh, entrance.markings, shadows);
+  group.add(statics.group, fences.mesh, signs.mesh, power.wires, socks.mesh, entrance.markings, entrance.sign, shadows);
 
   // Phase 3 hooks: metadata-only registry with a scene anchor per item
   const registry = EQUIPMENT.map((e) => ({
@@ -174,6 +176,12 @@ export function buildOilfield(kit, { renderer, lodDistance = 90 }) {
     update(t, dt, shadowCentre, shadowRadius, viewer) {
       pumpjacks.update(t, shadowCentre, shadowRadius, viewer);
       socks.update(dt);
+    },
+    /** Moving shadow casters inside the shadow region (decides whether a cached shadow map needs refreshing). */
+    animatedCasters(centre, radius) {
+      const r2 = radius * radius;
+      const socksIn = WINDSOCKS.filter(([x, z]) => (x - centre.x) ** 2 + (z - centre.z) ** 2 < r2).length;
+      return { pumpjacks: pumpjacks.classes.near, windsocks: socksIn };
     },
     stats: {
       batches: statics.group.children.length,

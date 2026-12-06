@@ -279,9 +279,10 @@ function ribbon(pts, profile, { lift = 0.04, uvScale = 3.5, fadeLen = 6, jitter 
 function roadProfile(width) {
   const h = width / 2;
   const rut = Math.min(0.95, h * 0.3);
+  // graded edge: slightly darker compacted margin, then a pale windrow of loose gravel
   return [
-    [-(h + 1.6), 1, 0], [-h, 1, 1], [-(rut + 0.45), 1, 1], [-rut, 0.82, 1], [-(rut - 0.45), 1, 1],
-    [rut - 0.45, 1, 1], [rut, 0.82, 1], [rut + 0.45, 1, 1], [h, 1, 1], [h + 1.6, 1, 0],
+    [-(h + 1.9), 1.12, 0], [-(h + 0.7), 1.14, 0.75], [-h, 0.9, 1], [-(rut + 0.45), 1, 1], [-rut, 0.82, 1], [-(rut - 0.45), 1, 1],
+    [rut - 0.45, 1, 1], [rut, 0.82, 1], [rut + 0.45, 1, 1], [h, 0.9, 1], [h + 0.7, 1.14, 0.75], [h + 1.9, 1.12, 0],
   ];
 }
 
@@ -343,7 +344,7 @@ export function createTerrain(renderer) {
   const roads = new THREE.Mesh(
     mergeRibbons(ROAD_NET.map((r, i) => ribbon(centreline(r.points, 2.5).pts, roadProfile(r.width), { seed: i * 3.7 }))),
     // compacted caliche: a touch darker and greyer than loose sand so the road network reads at eye level
-    overlayMaterial(gravel, { color: new THREE.Color(0.84, 0.8, 0.75) })
+    overlayMaterial(gravel, { color: new THREE.Color(0.8, 0.765, 0.715) })
   );
   roads.name = 'Roads';
   roads.receiveShadow = true;

@@ -1,5 +1,4 @@
 import * as THREE from 'three';
-import { VRButton } from 'three/examples/jsm/webxr/VRButton.js';
 import { XRControllerModelFactory } from 'three/examples/jsm/webxr/XRControllerModelFactory.js';
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js';
 import { months } from './data.js';
@@ -19,6 +18,8 @@ import { createWalkBlockers } from './core/walk.js';
 import { DEVICE, PROFILES, createAdaptiveQuality, createSun, framebufferScale, pickProfile } from './core/quality.js';
 import { createDiagnostics } from './diagnostics.js';
 import { createLoadingStatus } from './loadingStatus.js';
+import { createOverlay } from './ui/overlay.js';
+import { createDesktopWalk } from './core/desktopWalk.js';
 
 const params = new URLSearchParams(location.search);
 const profile = pickProfile();
@@ -34,42 +35,56 @@ renderer.shadowMap.type = THREE.PCFShadowMap;
 renderer.xr.enabled = true;
 renderer.xr.setFramebufferScaleFactor(FRAMEBUFFER_SCALE);
 document.body.appendChild(renderer.domElement);
-document.body.appendChild(VRButton.createButton(renderer));
+// the shadow map is cached and refreshed on demand (see the frame loop)
+renderer.shadowMap.autoUpdate = false;
+renderer.shadowMap.needsUpdate = true;
 
 const scene = new THREE.Scene();
 // dusty horizon haze: fog colour matches the low sky so distant dunes dissolve into it
 scene.fog = new THREE.Fog(0xd3c3aa, 150, 1450);
 
 const groundAt = (x, z) => heightAt(x, z);
-const camera = new THREE.PerspectiveCamera(70, window.innerWidth / window.innerHeight, 0.05, 2500);
-// ?view=spawn previews the VR starting viewpoint (standing eye height); ?view=overview shows the whole site.
+// desktop framing is a little longer than a phone-style 70° (less empty foreground); VR uses the headset's own FOV
+const camera = new THREE.PerspectiveCamera(DESKTOP_START.fov, window.innerWidth / window.innerHeight, 0.05, 2500);
+// Named viewpoints (heights are above local ground): ?view=<name>, window.ecoOil.setView(name) and the acceptance screenshots.
 const view = params.get('view');
 const VIEWS = {
   default: DESKTOP_START,
   spawn: { pos: [SPAWN.x, 1.65, SPAWN.z], target: [SPAWN_LOOK_AT.x, 1.65, SPAWN_LOOK_AT.z] },
+  entrance: { pos: [35.4, 1.7, -49.5], target: [36.5, 2.0, -66] },
+  pumpjack: { pos: [7.2, 1.65, 3.6], target: [-0.5, 3.4, -11] },
   wellpad: { pos: [10.5, 2.4, 1.5], target: [0.5, 3, -12] },
+  // Phase 2.1 desktop start, kept for like-for-like performance comparisons
+  baseline: { pos: [47.6, 2.1, -36.5], target: [42.5, 5, -96], fov: 70 },
+  road: { pos: [38.6, 1.7, -27], target: [45.5, 1.4, -62] },
+  tanks: { pos: [53, 3.2, -82], target: [30, 5, -121] },
   overview: { pos: [150, 95, 95], target: [30, 0, -80] },
   gc: { pos: [92, 14, -52], target: [45, 2, -105] },
-  flare: { pos: [-22, 6, -140], target: [-62, 14, -178] },
+  flare: { pos: [-20, 5, -138], target: [-62, 19, -178] },
 };
 const startView = VIEWS[view] ?? VIEWS.default;
 const relY = (x, y, z) => groundAt(x, z) + y;
-const DESKTOP_CAMERA = new THREE.Vector3(startView.pos[0], relY(...startView.pos), startView.pos[2]);
+const viewPos = (v) => new THREE.Vector3(v.pos[0], relY(...v.pos), v.pos[2]);
+const viewTarget = (v) => new THREE.Vector3(v.target[0], relY(...v.target), v.target[2]);
+const DESKTOP_CAMERA = viewPos(startView);
 camera.position.copy(DESKTOP_CAMERA);
+camera.fov = startView.fov ?? DESKTOP_START.fov;
+camera.updateProjectionMatrix();
 
 const rig = new THREE.Group();
 rig.add(camera);
 scene.add(rig);
 
 const orbit = new OrbitControls(camera, renderer.domElement);
-orbit.target.set(startView.target[0], relY(...startView.target), startView.target[2]);
+orbit.target.copy(viewTarget(startView));
 orbit.maxPolarAngle = Math.PI * 0.495;
 orbit.minDistance = 1;
 orbit.maxDistance = 420;
 orbit.enableDamping = true;
 orbit.update();
 
-const diagnostics = createDiagnostics(renderer);
+// presentation mode hides diagnostics; ?stats (or ?dev) shows them from the start
+const diagnostics = createDiagnostics(renderer, { visible: params.has('stats') || params.has('dev') });
 diagnostics.info.framebufferScale = FRAMEBUFFER_SCALE;
 diagnostics.info.extra.profile = `${profile.name} (${DEVICE})`;
 
@@ -113,6 +128,7 @@ loadKit(renderer, (e) => {
     loading.building();
     oilfield = buildOilfield(kit, { renderer, lodDistance: profile.pumpjackLod });
     scene.add(oilfield.group);
+    sun.invalidate();
     detailMeshes.push(...oilfield.detail);
     const sy = station.rotation.y;
     walk = createWalkBlockers([...oilfield.blockers, {
@@ -129,6 +145,7 @@ loadKit(renderer, (e) => {
       camera, renderer, scene, emitters: oilfield.audio, clip: kit.pumpjack.clip,
       flare: { position: oilfield.flareTip.clone().setY(oilfield.flareTip.y + 4), get length() { return flare.length; } },
       getTime: () => timer.getElapsed(),
+      mount: overlay.soundSlot,
     });
     const s = oilfield.stats;
     loading.done();
@@ -139,9 +156,24 @@ loadKit(renderer, (e) => {
     diagnostics.info.extra.lod = `pumpjack ${(s.pumpjacks.trianglesPerUnit / 1000).toFixed(1)}k / ${(s.pumpjacks.trianglesPerUnitLod / 1000).toFixed(1)}k tris (LOD1 > ${profile.pumpjackLod} m)`;
     // Phase 3 hook: equipment metadata registry (placeholder status, no live data)
     window.ecoOil = {
-      registry: oilfield.registry, site: oilfield.site, scene, profile: profileScene,
+      registry: oilfield.registry, site: oilfield.site, scene, profile: profileScene, measurePasses,
       /** Walk-collision probe: push-out vector for a head position, or null if walkable. */
       probeWalk: (x, z) => (walk.resolve(x, z) ? { ...walk.resolve(x, z) } : null),
+      views: Object.keys(VIEWS),
+      setView,
+      resetView,
+      toggleWalk,
+      get walking() {
+        return desktopWalk.active;
+      },
+      setMonth,
+      get month() {
+        return current;
+      },
+      diagnostics,
+      camera,
+      orbit,
+      renderer,
     };
   })
   .catch((err) => {
@@ -236,17 +268,120 @@ function drawPanel() {
   layoutBars();
 }
 
+// ------------------------------------------------------------------ presentation overlay, desktop walk, view reset
+/** Keep a point inside the walkable disc. */
+function clampToWalk(x, z) {
+  const dx = x - WALK_CENTER.x;
+  const dz = z - WALK_CENTER.y;
+  const r = Math.hypot(dx, dz);
+  if (r <= WALK_RADIUS) return { x, z };
+  return { x: WALK_CENTER.x + (dx * WALK_RADIUS) / r, z: WALK_CENTER.y + (dz * WALK_RADIUS) / r };
+}
+
+const desktopWalk = createDesktopWalk({
+  camera, dom: renderer.domElement, orbit, groundAt, resolve: (x, z) => walk.resolve(x, z), clamp: clampToWalk,
+});
+
+// short eased camera move for desktop view changes (never used in VR)
+let viewTween = null;
+function setView(name, { animate = false } = {}) {
+  const v = VIEWS[name] ?? VIEWS.default;
+  if (desktopWalk.active) toggleWalk();
+  const fov = v.fov ?? DESKTOP_START.fov;
+  if (camera.fov !== fov) {
+    camera.fov = fov;
+    camera.updateProjectionMatrix();
+  }
+  const pos = viewPos(v);
+  const target = viewTarget(v);
+  if (animate) {
+    viewTween = { p0: camera.position.clone(), t0: orbit.target.clone(), p1: pos, t1: target, t: 0 };
+  } else {
+    viewTween = null;
+    camera.position.copy(pos);
+    orbit.target.copy(target);
+    orbit.update();
+  }
+}
+
+function updateViewTween(dt) {
+  if (!viewTween) return;
+  viewTween.t = Math.min(1, viewTween.t + dt / 0.9);
+  const e = viewTween.t * viewTween.t * (3 - 2 * viewTween.t);
+  camera.position.lerpVectors(viewTween.p0, viewTween.p1, e);
+  orbit.target.lerpVectors(viewTween.t0, viewTween.t1, e);
+  if (viewTween.t >= 1) viewTween = null;
+}
+
+function toggleWalk() {
+  if (renderer.xr.isPresenting) return;
+  viewTween = null;
+  if (desktopWalk.active) desktopWalk.disable();
+  else desktopWalk.enable();
+  overlay.setWalk(desktopWalk.active);
+}
+
+/** Put the VR rig back at the arrival point, keeping the user's real-world head offset and facing the gate. */
+function resetVR() {
+  velocity.set(0, 0, 0);
+  turnRate = 0;
+  renderer.xr.getCamera().getWorldPosition(headWorld);
+  const headYaw = new THREE.Euler().setFromQuaternion(renderer.xr.getCamera().getWorldQuaternion(new THREE.Quaternion()), 'YXZ').y;
+  const turn = spawnYaw() - headYaw;
+  rig.position.sub(headWorld).applyAxisAngle(UP, turn).add(headWorld);
+  rig.rotateY(turn);
+  renderer.xr.getCamera().getWorldPosition(headWorld);
+  rig.position.x += SPAWN.x - headWorld.x;
+  rig.position.z += SPAWN.z - headWorld.z;
+  rig.position.y = groundAt(SPAWN.x, SPAWN.z);
+}
+
+function resetView() {
+  if (renderer.xr.isPresenting) {
+    resetVR();
+  } else if (desktopWalk.active) {
+    desktopWalk.enable({ x: SPAWN.x, z: SPAWN.z, lookAt: SPAWN_LOOK_AT });
+  } else {
+    setView('default', { animate: true });
+  }
+}
+
+const overlay = createOverlay({
+  renderer,
+  months,
+  onPrevMonth: () => setMonth(current - 1),
+  onNextMonth: () => setMonth(current + 1),
+  onReset: resetView,
+  onToggleWalk: toggleWalk,
+  onToggleStats: () => {
+    diagnostics.setVisible(!diagnostics.visible);
+    return diagnostics.visible;
+  },
+  statsVisible: diagnostics.visible,
+});
+
 function setMonth(i) {
   current = (i + months.length) % months.length;
   drawPanel();
+  overlay.setMonth(current);
+  // the chart bars cast shadows
+  sun.invalidate();
   // flare FL-101 burns harder in months with more gas flared
   flare?.setSize(0.15 + 0.85 * ((months[current].total - minTotal) / (maxTotal - minTotal)));
 }
 setMonth(0);
 
 window.addEventListener('keydown', (e) => {
+  if (e.target instanceof HTMLInputElement) return;
   if (e.key === 'ArrowRight' || e.key === ' ') setMonth(current + 1);
   if (e.key === 'ArrowLeft') setMonth(current - 1);
+  if (e.key === 'r' || e.key === 'R') resetView();
+  if (e.key === 'f' || e.key === 'F') toggleWalk();
+  if (e.key === '`') {
+    diagnostics.setVisible(!diagnostics.visible);
+    overlay.setStats(diagnostics.visible);
+  }
+  if (e.key === 'Escape' && desktopWalk.active) toggleWalk();
 });
 
 // ------------------------------------------------------------------ controllers
@@ -284,6 +419,7 @@ const DEADZONE = 0.15;
 let snapTurn = params.get('turn') === 'snap';
 let snapArmed = true;
 let lastRightStickClick = false;
+let lastB = false;
 const velocity = new THREE.Vector3();
 const targetVelocity = new THREE.Vector3();
 let turnRate = 0;
@@ -298,6 +434,11 @@ function spawnYaw() {
 
 // In VR the headset pose replaces the camera's local position, so place the rig at the spawn point.
 renderer.xr.addEventListener('sessionstart', () => {
+  if (desktopWalk.active) {
+    desktopWalk.disable();
+    overlay.setWalk(false);
+  }
+  viewTween = null;
   velocity.set(0, 0, 0);
   turnRate = 0;
   rig.position.copy(SPAWN).setY(groundAt(SPAWN.x, SPAWN.z));
@@ -309,7 +450,9 @@ renderer.xr.addEventListener('sessionend', () => {
   rig.position.set(0, 0, 0);
   rig.rotation.set(0, 0, 0);
   camera.position.copy(DESKTOP_CAMERA);
+  orbit.target.copy(viewTarget(startView));
   orbit.update();
+  sun.invalidate();
   quality.reset();
 });
 
@@ -373,6 +516,10 @@ function updateLocomotion(dt) {
         turnRate = 0;
       }
       lastRightStickClick = click;
+      // B: back to the entrance (user-initiated, instant; no camera animation in the headset)
+      const b = !!source.gamepad.buttons[5]?.pressed;
+      if (b && !lastB) resetVR();
+      lastB = b;
       if (snapTurn) {
         // one step per flick: the stick must return toward centre before the next step
         if (snapArmed && Math.abs(rawX) > SNAP_THRESHOLD) {
@@ -426,7 +573,12 @@ window.addEventListener('resize', () => {
 
 // ------------------------------------------------------------------ profiling
 let passFrame = 0;
-const passes = { main: { calls: 0, tris: 0 }, total: { calls: 0, tris: 0 } };
+let shadowAge = 0;
+// animated casters refresh the cached shadow map: pumpjacks every 2nd frame (30 Hz desktop, 36-45 Hz in
+// the headset), windsocks (small, slow sway) every 6th
+const SHADOW_PUMPJACK_FRAMES = 2;
+const SHADOW_WINDSOCK_FRAMES = 6;
+const passes = { main: { calls: 0, tris: 0 }, total: { calls: 0, tris: 0 }, refreshes: 0, rate: 1 };
 
 /**
  * Console helper (window.ecoOil.profile()): triangles and draw calls per top-level
@@ -453,6 +605,28 @@ function profileScene() {
   return { groups: out, lastFrame: passes };
 }
 
+/**
+ * Console helper (window.ecoOil.measurePasses()): renders the current view once with and once
+ * without the shadow pass and reports both, plus the average per-frame cost given the cached
+ * shadow map's refresh rate at this viewpoint.
+ */
+function measurePasses() {
+  const info = renderer.info.render;
+  renderer.shadowMap.needsUpdate = true;
+  renderer.render(scene, camera);
+  const total = { calls: info.calls, tris: info.triangles };
+  renderer.render(scene, camera);
+  const main = { calls: info.calls, tris: info.triangles };
+  const shadow = { calls: total.calls - main.calls, tris: total.tris - main.tris };
+  const c = oilfield?.animatedCasters(sun.centre, sun.extent * 1.5);
+  const rate = c?.pumpjacks ? 1 / SHADOW_PUMPJACK_FRAMES : c?.windsocks ? 1 / SHADOW_WINDSOCK_FRAMES : 0;
+  return {
+    main, shadow, refreshRate: +rate.toFixed(2), casters: c,
+    avgPerFrame: { calls: Math.round(main.calls + shadow.calls * rate), tris: Math.round(main.tris + shadow.tris * rate) },
+    everyFrame: total,
+  };
+}
+
 // ------------------------------------------------------------------ frame loop
 const viewer = new THREE.Vector3();
 const viewDir = new THREE.Vector3();
@@ -463,7 +637,11 @@ renderer.setAnimationLoop((timestamp) => {
   updateWind(t);
   updateLocomotion(dt);
   const xr = renderer.xr.isPresenting;
-  if (!xr) orbit.update();
+  if (!xr) {
+    updateViewTween(dt);
+    if (desktopWalk.active) desktopWalk.update(dt);
+    else orbit.update();
+  }
 
   const eye = xr ? renderer.xr.getCamera() : camera;
   eye.getWorldPosition(viewer);
@@ -471,6 +649,17 @@ renderer.setAnimationLoop((timestamp) => {
   viewDir.y = 0;
   viewDir.normalize();
 
+  if (xr) {
+    sun.follow(viewer, viewDir);
+  } else if (desktopWalk.active) {
+    sun.setExtent(profile.shadowExtent);
+    sun.follow(viewer, viewDir);
+  } else {
+    // desktop orbit: shadow the area being looked at; widen it when orbiting far out
+    const dist = camera.position.distanceTo(orbit.target);
+    sun.setExtent(THREE.MathUtils.clamp(Math.round(dist * 0.9 / 5) * 5, profile.shadowExtent, 170));
+    sun.follow(orbit.target, viewDir.set(0, 0, 0));
+  }
   // near pumpjacks cast shadows; far ones skip the shadow pass and switch to the LOD mesh
   if (oilfield) {
     oilfield.pumpjacks.setLodDistance(profile.pumpjackLod * (quality.state.detailDistance / profile.detailDistance));
@@ -478,14 +667,6 @@ renderer.setAnimationLoop((timestamp) => {
   }
   flare?.update(dt);
   clouds.update(dt, viewer);
-  if (xr) {
-    sun.follow(viewer, viewDir);
-  } else {
-    // desktop: shadow the area being looked at; widen it when orbiting far out
-    const dist = camera.position.distanceTo(orbit.target);
-    sun.setExtent(THREE.MathUtils.clamp(Math.round(dist * 0.9 / 5) * 5, profile.shadowExtent, 170));
-    sun.follow(orbit.target, viewDir.set(0, 0, 0));
-  }
   quality.update(dt, viewer);
   ambience?.update();
 
@@ -495,18 +676,30 @@ renderer.setAnimationLoop((timestamp) => {
     const c = oilfield.pumpjacks.classes;
     diagnostics.info.extra.pumpjacks = `near ${c.near}  mid ${c.mid}  LOD ${c.far}  turn ${snapTurn ? 'snap 30°' : 'smooth'}`;
   }
-  // every ~2 s skip one shadow-map refresh to measure the main pass alone (shadow = total - main)
-  passFrame = (passFrame + 1) % 120;
-  const measureMain = passFrame === 0 && renderer.shadowMap.autoUpdate;
-  if (measureMain) renderer.shadowMap.autoUpdate = false;
+  // Cached shadow map: redraw when the sun frustum moved / resized / was invalidated, and at a reduced
+  // rate while animated casters (pumpjacks, windsocks) are inside it. Static frames skip the shadow pass.
+  shadowAge++;
+  const casters = oilfield?.animatedCasters(sun.centre, sun.extent * 1.5);
+  const interval = casters?.pumpjacks ? SHADOW_PUMPJACK_FRAMES : casters?.windsocks ? SHADOW_WINDSOCK_FRAMES : Infinity;
+  const refreshShadow = sun.takeDirty() || shadowAge >= interval;
+  if (refreshShadow) {
+    renderer.shadowMap.needsUpdate = true;
+    shadowAge = 0;
+  }
   diagnostics.update(dt);
   renderer.render(scene, camera);
   const r = renderer.info.render;
-  if (measureMain) {
-    renderer.shadowMap.autoUpdate = true;
-    passes.main = { calls: r.calls, tris: r.triangles };
-  } else if (passFrame === 1) {
-    passes.total = { calls: r.calls, tris: r.triangles };
-    diagnostics.info.extra.passes = `main ${passes.main.calls} calls ${(passes.main.tris / 1000).toFixed(0)}k  shadow ${passes.total.calls - passes.main.calls} calls ${((passes.total.tris - passes.main.tris) / 1000).toFixed(0)}k`;
+  // frames without a shadow refresh measure the main pass alone; refresh frames give main + shadow
+  if (refreshShadow) passes.total = { calls: r.calls, tris: r.triangles };
+  else passes.main = { calls: r.calls, tris: r.triangles };
+  passFrame++;
+  passes.refreshes += refreshShadow ? 1 : 0;
+  if (passFrame >= 120) {
+    passes.rate = passes.refreshes / passFrame;
+    passFrame = 0;
+    passes.refreshes = 0;
+    const sc = Math.max(0, passes.total.calls - passes.main.calls);
+    const st = Math.max(0, passes.total.tris - passes.main.tris);
+    diagnostics.info.extra.passes = `main ${passes.main.calls} calls ${(passes.main.tris / 1000).toFixed(0)}k  shadow ${sc} calls ${(st / 1000).toFixed(0)}k on ${Math.round(passes.rate * 100)}% of frames`;
   }
 });
