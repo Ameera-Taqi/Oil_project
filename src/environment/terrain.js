@@ -342,7 +342,8 @@ export function createTerrain(renderer) {
 
   const roads = new THREE.Mesh(
     mergeRibbons(ROAD_NET.map((r, i) => ribbon(centreline(r.points, 2.5).pts, roadProfile(r.width), { seed: i * 3.7 }))),
-    overlayMaterial(gravel)
+    // compacted caliche: a touch darker and greyer than loose sand so the road network reads at eye level
+    overlayMaterial(gravel, { color: new THREE.Color(0.84, 0.8, 0.75) })
   );
   roads.name = 'Roads';
   roads.receiveShadow = true;

@@ -1,8 +1,10 @@
 import * as THREE from 'three';
 import {
-  BUND, EQUIPMENT, FENCES, FOOTPRINTS, PIPELINES, POWER_LINES, PROPS, PUMPJACK_ANCHORS, SIGNS, SITE, WINDSOCKS, ZONES,
+  BUND, ENTRANCE, EQUIPMENT, FENCES, FOOTPRINTS, PIPELINES, POWER_LINES, PROPS, PUMPJACK_ANCHORS, SIGNS, SITE, WINDSOCKS, ZONES,
 } from './sitePlan.js';
-import { heightAt, padAt, roadDistance } from '../environment/terrain.js';
+import { ROAD_NET, heightAt, padAt, roadDistance } from '../environment/terrain.js';
+import { buildEntrance } from './entrance.js';
+import { buildContactShadows } from './contactShadows.js';
 import { StaticBatcher } from './batcher.js';
 import { placement } from './geometry.js';
 import { createPumpjackField } from './pumpjacks.js';
@@ -55,7 +57,28 @@ function footprints(e) {
  * blockers, the flare tip and audio emitter positions, and the Phase 3 equipment
  * registry (metadata + placeholder status; no live data in Phase 2).
  */
-export function buildOilfield(kit, { renderer }) {
+/** Contact-shadow decal for a placed item, from its first walk footprint (padded for blur). */
+const SHADOW_STRENGTH = { Pickup: 0.7, Tank: 0.45, Cabin: 0.5, Pumpjack: 0.5 };
+function contactShadow(e) {
+  const f = FOOTPRINTS[e.prop]?.[0];
+  if (!f) return null;
+  const strength = SHADOW_STRENGTH[e.prop] ?? 0.42;
+  if (f.circle) {
+    const [, , r] = f.circle;
+    return { x: e.x, z: e.z, y: e.y, yaw: 0, w: r * 2 + 1.6, d: r * 2 + 1.6, round: true, strength };
+  }
+  const [x0, z0, x1, z1] = f.box;
+  const c = Math.cos(e.yaw ?? 0);
+  const s = Math.sin(e.yaw ?? 0);
+  const lx = (x0 + x1) / 2;
+  const lz = (z0 + z1) / 2;
+  return {
+    x: e.x + lx * c + lz * s, z: e.z - lx * s + lz * c, y: e.y, yaw: e.yaw ?? 0,
+    w: x1 - x0 + 1.4, d: z1 - z0 + 1.4, round: false, strength,
+  };
+}
+
+export function buildOilfield(kit, { renderer, lodDistance = 90 }) {
   const group = new THREE.Group();
   group.name = 'Oilfield';
   const batcher = new StaticBatcher();
@@ -79,7 +102,7 @@ export function buildOilfield(kit, { renderer }) {
     else batcher.addProp(kit.props.get(e.prop), e.matrix);
     blockers.push(...footprints(e));
   }
-  const pumpjacks = createPumpjackField(kit, units);
+  const pumpjacks = createPumpjackField(kit, units, { lodDistance });
   group.add(pumpjacks.group);
 
   // small props
@@ -96,10 +119,18 @@ export function buildOilfield(kit, { renderer }) {
   const signs = buildSigns(SIGNS, ctx);
   const power = buildPower(POWER_LINES, ctx);
   const socks = buildWindsocks(WINDSOCKS, ctx);
+  const entrance = buildEntrance(ENTRANCE, { ...ctx, roadNet: ROAD_NET });
   blockers.push(...power.blockers.map((b) => ({ x: b.circle[0], z: b.circle[1], r: b.circle[2] })));
+  blockers.push(...fences.blockers, ...entrance.blockers);
+
+  const b = ENTRANCE.booth;
+  const shadows = buildContactShadows([
+    ...EQUIPMENT.map(contactShadow).filter(Boolean),
+    { x: b.x, z: b.z, y: heightAt(b.x, b.z), yaw: 0, w: b.sx + 1.6, d: b.sz + 1.6, round: false, strength: 0.45 },
+  ]);
 
   const statics = batcher.build('Facility');
-  group.add(statics.group, fences.mesh, signs.mesh, power.wires, socks.mesh);
+  group.add(statics.group, fences.mesh, signs.mesh, power.wires, socks.mesh, entrance.markings, shadows);
 
   // Phase 3 hooks: metadata-only registry with a scene anchor per item
   const registry = EQUIPMENT.map((e) => ({
@@ -140,8 +171,8 @@ export function buildOilfield(kit, { renderer }) {
     audio,
     pumpjacks,
     detail: statics.detail,
-    update(t, dt, shadowCentre, shadowRadius) {
-      pumpjacks.update(t, shadowCentre, shadowRadius);
+    update(t, dt, shadowCentre, shadowRadius, viewer) {
+      pumpjacks.update(t, shadowCentre, shadowRadius, viewer);
       socks.update(dt);
     },
     stats: {
@@ -152,6 +183,7 @@ export function buildOilfield(kit, { renderer }) {
       pipelines: pipeStats,
       fenceMetres: Math.round(fences.stats.metres),
       signs: signs.count,
+      blockers: blockers.length,
       poles: power.stats.poles,
     },
   };

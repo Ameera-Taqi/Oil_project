@@ -1,8 +1,8 @@
 {
   "glb": "public/assets/models/oilfield_kit.glb",
-  "glb_bytes": 5349248,
-  "glb_mb": 5.1,
-  "triangles_total": 81144,
+  "glb_bytes": 5472100,
+  "glb_mb": 5.22,
+  "triangles_total": 87141,
   "objects": {
     "PJ_Static": {
       "triangles": 14940,
@@ -224,6 +224,55 @@
         "M_Rubber",
         "M_Lens",
         "M_PaintWhite"
+      ]
+    },
+    "PJL_Static": {
+      "triangles": 4182,
+      "materials": [
+        "M_Concrete",
+        "M_SteelDark",
+        "M_PaintTeal",
+        "M_PaintYellow",
+        "M_PaintGrey",
+        "M_Rubber"
+      ]
+    },
+    "PJL_Crank": {
+      "triangles": 578,
+      "materials": [
+        "M_PaintTeal",
+        "M_SteelDark",
+        "M_PaintYellow",
+        "M_PolishedSteel"
+      ]
+    },
+    "PJL_WalkingBeam": {
+      "triangles": 887,
+      "materials": [
+        "M_PaintTeal",
+        "M_SteelDark",
+        "M_PolishedSteel",
+        "M_PaintYellow"
+      ]
+    },
+    "PJL_Pitman": {
+      "triangles": 254,
+      "materials": [
+        "M_SteelDark",
+        "M_PaintTeal"
+      ]
+    },
+    "PJL_RodString": {
+      "triangles": 86,
+      "materials": [
+        "M_SteelDark",
+        "M_PolishedSteel"
+      ]
+    },
+    "PJL_Bridle": {
+      "triangles": 10,
+      "materials": [
+        "M_SteelDark"
       ]
     }
   },
@@ -548,6 +597,7 @@
   },
   "flow_z": 0.33,
   "rack_z": 3.72,
+  "pumpjack_lod_ratio": 0.28,
   "vertex_ao_baked": true,
   "draco": true,
   "ktx2": true,
@@ -570,6 +620,6 @@
     "blender/previews/oilfield_kit/drums.png",
     "blender/previews/oilfield_kit/cone.png"
   ],
-  "build_seconds": 27.2,
+  "build_seconds": 36.4,
   "blend": "blender/source/oilfield_kit.blend"
 }

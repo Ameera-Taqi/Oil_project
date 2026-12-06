@@ -183,23 +183,55 @@ function strokeReversals(clip) {
   return [track.times[lo] / clip.duration, track.times[hi] / clip.duration];
 }
 
+const VOLUME_KEY = 'ecooil.volume';
+const FADE = 0.35; // s, time constant for mute / unmute / volume ramps
+
 export function createAmbience({ camera, renderer, scene, emitters, clip, flare, getTime }) {
   let listener = null;
   let started = false;
   let muted = false;
+  let volume = THREE.MathUtils.clamp(parseFloat(localStorage.getItem(VOLUME_KEY) ?? '0.7'), 0, 1);
+  if (!Number.isFinite(volume)) volume = 0.7;
   const sources = { wind: null, pumpjacks: [], flare: null, other: [] };
+
+  const panel = document.createElement('div');
+  panel.id = 'sound-panel';
+  Object.assign(panel.style, {
+    position: 'fixed', left: '12px', bottom: '12px', zIndex: 10, display: 'flex', alignItems: 'center', gap: '10px',
+    padding: '6px 10px', borderRadius: '6px', border: '1px solid rgba(255,255,255,0.35)', background: 'rgba(8,12,20,0.72)',
+    color: '#d6e2ee', font: '13px/1.2 system-ui, sans-serif',
+  });
   const button = document.createElement('button');
   button.id = 'sound-toggle';
   Object.assign(button.style, {
-    position: 'fixed', left: '12px', bottom: '12px', zIndex: 10, padding: '8px 12px', borderRadius: '6px',
-    border: '1px solid rgba(255,255,255,0.35)', background: 'rgba(8,12,20,0.72)', color: '#d6e2ee',
-    font: '13px/1.2 system-ui, sans-serif', cursor: 'pointer',
+    padding: '2px 4px', border: 'none', background: 'transparent', color: 'inherit', font: 'inherit', cursor: 'pointer',
   });
-  document.body.appendChild(button);
+  const slider = document.createElement('input');
+  slider.id = 'sound-volume';
+  slider.type = 'range';
+  slider.min = '0';
+  slider.max = '100';
+  slider.value = String(Math.round(volume * 100));
+  slider.title = 'Master volume';
+  slider.setAttribute('aria-label', 'Master volume');
+  slider.style.width = '96px';
+  panel.append(button, slider);
+  document.body.appendChild(panel);
   const label = () => {
     button.textContent = !started ? 'Sound: off (click to enable)' : muted ? 'Sound: muted (M)' : 'Sound: on (M to mute)';
+    slider.style.opacity = started && !muted ? '1' : '0.5';
   };
   label();
+
+  /** Ramp the master gain smoothly (no clicks): target is 0 when muted, else the volume. */
+  function applyGain() {
+    if (!listener) return;
+    const g = listener.gain.gain;
+    const now = listener.context.currentTime;
+    g.cancelScheduledValues(now);
+    g.setValueAtTime(g.value, now);
+    g.setTargetAtTime(muted ? 0 : volume, now, FADE / 3);
+  }
 
   const cycle = clip?.duration ?? 6;
 
@@ -233,6 +265,8 @@ export function createAmbience({ camera, renderer, scene, emitters, clip, flare,
     camera.add(listener);
     const ctx = listener.context;
     if (ctx.state === 'suspended') ctx.resume();
+    // fade in from silence instead of starting at full level
+    listener.gain.gain.setValueAtTime(0, ctx.currentTime);
 
     sources.wind = new THREE.Audio(listener);
     sources.wind.setBuffer(windBuffer(ctx));
@@ -262,8 +296,15 @@ export function createAmbience({ camera, renderer, scene, emitters, clip, flare,
 
   function setMuted(v) {
     muted = v;
-    if (listener) listener.setMasterVolume(muted ? 0 : 1);
+    applyGain();
     label();
+  }
+
+  function setVolume(v) {
+    volume = THREE.MathUtils.clamp(v, 0, 1);
+    localStorage.setItem(VOLUME_KEY, volume.toFixed(2));
+    slider.value = String(Math.round(volume * 100));
+    applyGain();
   }
 
   function toggle() {
@@ -275,6 +316,14 @@ export function createAmbience({ camera, renderer, scene, emitters, clip, flare,
     e.stopPropagation();
     toggle();
   });
+  slider.addEventListener('input', (e) => {
+    e.stopPropagation();
+    setVolume(slider.valueAsNumber / 100);
+    if (!started) start();
+    else if (muted && volume > 0) setMuted(false);
+  });
+  // keep orbit controls from reacting to slider drags
+  for (const ev of ['pointerdown', 'wheel']) slider.addEventListener(ev, (e) => e.stopPropagation());
   window.addEventListener('keydown', (e) => {
     if (e.key === 'm' || e.key === 'M') toggle();
   });
@@ -294,7 +343,12 @@ export function createAmbience({ camera, renderer, scene, emitters, clip, flare,
     get muted() {
       return muted;
     },
+    get status() {
+      if (!started) return 'off (click / M)';
+      return muted ? 'muted' : `on  volume ${Math.round(volume * 100)}%`;
+    },
     toggle,
+    setVolume,
     update() {
       const session = renderer.xr.getSession();
       if (session) {

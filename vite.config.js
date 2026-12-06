@@ -5,4 +5,7 @@ export default defineConfig({
     allowedHosts: ['.trycloudflare.com'],
     hmr: { clientPort: 443 },
   },
+  preview: {
+    allowedHosts: ['.trycloudflare.com'],
+  },
 });

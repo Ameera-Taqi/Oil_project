@@ -14,15 +14,15 @@ export const DEVICE = /Quest 3/i.test(ua) ? 'quest3' : /Quest/i.test(ua) || /Ocu
  */
 export const PROFILES = {
   desktop: {
-    name: 'desktop', pixelRatioCap: 2, shadowMapSize: 2048, shadowExtent: 55, detailDistance: 340,
+    name: 'desktop', pixelRatioCap: 2, shadowMapSize: 2048, shadowExtent: 55, detailDistance: 340, pumpjackLod: 120,
     pebbles: 2600, outcrops: 46, rockDetail: 2, shrubs: 1500, shrubShadows: true, framebufferScale: 1,
   },
   low: {
-    name: 'low', pixelRatioCap: 1.25, shadowMapSize: 1024, shadowExtent: 40, detailDistance: 180,
+    name: 'low', pixelRatioCap: 1.25, shadowMapSize: 1024, shadowExtent: 40, detailDistance: 180, pumpjackLod: 60,
     pebbles: 1200, outcrops: 30, rockDetail: 1, shrubs: 700, shrubShadows: false, framebufferScale: 1,
   },
   vr: {
-    name: 'vr', pixelRatioCap: 1, shadowMapSize: 1024, shadowExtent: 38, detailDistance: 150,
+    name: 'vr', pixelRatioCap: 1, shadowMapSize: 1024, shadowExtent: 38, detailDistance: 150, pumpjackLod: 70,
     pebbles: 1500, outcrops: 34, rockDetail: 1, shrubs: 800, shrubShadows: false,
     framebufferScale: DEVICE === 'quest3' ? 1.2 : 1.0,
   },

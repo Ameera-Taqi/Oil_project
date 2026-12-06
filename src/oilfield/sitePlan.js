@@ -67,7 +67,24 @@ export const TRACKS = [
   [[133, -150], [200, -170], [280, -175]],
   [[-31, -190], [-10, -215], [20, -240]],
   [[-104, -18], [-150, -30], [-220, -20]],
+  // turning tracks off the GC-1 entrance apron (trucks swinging wide at the gate)
+  [[48.5, -64], [55, -60.5], [61, -54], [64, -44]],
+  [[43, -63.5], [36.5, -58], [31, -49], [29.5, -38]],
 ];
+
+/**
+ * GC-1 main entrance (the visitor arrival point): guard booth, protective
+ * bollards and painted road markings on the R-GC approach.
+ */
+export const ENTRANCE = {
+  road: 'R-GC',
+  booth: { x: 38.6, z: -60.6, sx: 2.2, sz: 2.6, h: 2.5 },
+  bollards: [[40.45, -59.1], [40.45, -60.6], [40.45, -62.1], [42.5, -66.9], [49.5, -66.9]],
+  // painted markings along the approach: centre dashes between these z values, stop line + legend near the gate
+  dashes: { from: -24, to: -60 },
+  stopLine: { z: -61.6 },
+  legend: { z: -58.6 },
+};
 
 const status = (state = 'operational') => ({ state, source: 'placeholder', note: 'Phase 3 will bind live/simulated values' });
 
@@ -244,6 +261,23 @@ export const SIGNS = [
     id: `SG-${id}`, x: [16, 35, 54, 73][i] - 2.4, z: -124 + 5.56, face: -0.41, y: 3.0, w: 1.6, h: 0.8, style: 'tank', title: id,
     lines: ['Crude oil · 6,400 bbl'], wall: true,
   })),
+
+  // ---- main entrance (GC-1 gate)
+  { id: 'SG-STOP', x: 49.4, z: -61.2, face: 0, w: 0.9, h: 0.9, style: 'stop', title: 'STOP', ar: 'قف' },
+  { id: 'SG-SPEED-GC', x: 48.4, z: -53.5, face: 0.12, w: 0.75, h: 0.75, style: 'speed', title: '10' },
+  { id: 'SG-PPE', x: 61.5, z: -67.9, face: 0, w: 1.2, h: 0.9, style: 'mandatory', title: 'PPE required', ar: 'معدات الوقاية إلزامية',
+    lines: ['Hard hat · Safety glasses', 'FR coveralls · Safety boots'], wall: true },
+  { id: 'SG-SECURITY', x: 39.73, z: -60.6, face: Math.PI / 2, y: 2.24, w: 1.5, h: 0.36, style: 'blue', title: 'Security · Check-in', wall: true },
+
+  // ---- equipment identification plates (fictional tags), facing the access aisles
+  ...[
+    ['MF-101', 19.2, -77.4, 'Production manifold · 5 inlets'],
+    ['SEP-101', 30, -87.6, '3-phase separator · Train 1'],
+    ['SEP-102', 30, -97.6, '3-phase separator · Train 2'],
+    ['PS-101', 62, -92.7, 'Crude transfer pumps A/B'],
+    ['CR-101', 75.6, -79.6, 'GC-1 control room'],
+    ['FL-101', -58.5, -174.4, 'Elevated flare · KO drum'],
+  ].map(([id, x, z, line]) => ({ id: `SG-TAG-${id}`, x, z, face: 0, w: 1.0, h: 0.5, style: 'tag', title: id, lines: [line] })),
 ];
 
 export const PUMPJACKS = PUMPJACK_IDS;

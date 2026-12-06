@@ -41,6 +41,8 @@ and `public/assets/textures/` (ground JPEGs).
 - All equipment draws from `industrial_library()` so materials and textures stay shared.
 - Animations are baked keyframes on node transforms, exported as one looping clip named after the scene.
 - Materials are single-sided. Every generated face is normal-corrected before export.
+- Distance LODs are derived after the AO bake (`post_bake` hook in `build.py`): the kit adds `PJL_<group>`
+  children (Decimate, ratio `PUMPJACK_LOD_RATIO`) that follow the pumpjack animation; the runtime swaps them in by distance.
 
 ## Adding an asset
 

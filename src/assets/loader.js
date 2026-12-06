@@ -41,10 +41,10 @@ function prepare(root, entry, renderer) {
 }
 
 /** Load (once) and return the raw glTF for a registered asset, plus its registry entry. */
-export async function loadGLTF(id, renderer) {
+export async function loadGLTF(id, renderer, onProgress) {
   const entry = ASSETS[id];
   if (!entry) throw new Error(`Unknown asset "${id}"`);
-  if (!cache.has(id)) cache.set(id, getLoader(renderer).loadAsync(entry.url));
+  if (!cache.has(id)) cache.set(id, getLoader(renderer).loadAsync(entry.url, onProgress));
   const gltf = await cache.get(id);
   return { gltf, entry };
 }

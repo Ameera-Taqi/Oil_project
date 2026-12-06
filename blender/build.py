@@ -77,6 +77,9 @@ def build_one(asset, args):
     objects = result['objects']
     ground_size = result.get('ground_size', 60)
     ao = False if args.no_ao else pipeline.bake_vertex_ao(objects, ground_size=ground_size)
+    # post-bake hook: derived meshes (e.g. LODs) inherit the baked AO vertex colours
+    if result.get('post_bake'):
+        objects = objects + list(result['post_bake'](objects))
 
     os.makedirs(os.path.dirname(ctx.blend_path), exist_ok=True)
     bpy.ops.wm.save_as_mainfile(filepath=ctx.blend_path, compress=True)

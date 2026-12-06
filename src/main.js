@@ -8,7 +8,9 @@ import { createTerrain, heightAt } from './environment/terrain.js';
 import { createVegetation } from './environment/vegetation.js';
 import { createClouds } from './environment/clouds.js';
 import { updateWind } from './environment/wind.js';
-import { SPAWN, SPAWN_LOOK_AT, SUN_DIRECTION, WALK_CENTER, WALK_RADIUS } from './environment/layout.js';
+import {
+  DESKTOP_START, SPAWN, SPAWN_LOOK_AT, STATION_POSITION, SUN_DIRECTION, WALK_CENTER, WALK_RADIUS,
+} from './environment/layout.js';
 import { loadKit } from './oilfield/kit.js';
 import { buildOilfield } from './oilfield/index.js';
 import { createFlare } from './effects/flare.js';
@@ -16,6 +18,7 @@ import { createAmbience } from './audio/ambience.js';
 import { createWalkBlockers } from './core/walk.js';
 import { DEVICE, PROFILES, createAdaptiveQuality, createSun, framebufferScale, pickProfile } from './core/quality.js';
 import { createDiagnostics } from './diagnostics.js';
+import { createLoadingStatus } from './loadingStatus.js';
 
 const params = new URLSearchParams(location.search);
 const profile = pickProfile();
@@ -42,8 +45,9 @@ const camera = new THREE.PerspectiveCamera(70, window.innerWidth / window.innerH
 // ?view=spawn previews the VR starting viewpoint (standing eye height); ?view=overview shows the whole site.
 const view = params.get('view');
 const VIEWS = {
-  default: { pos: [10.5, 2.4, 1.5], target: [SPAWN_LOOK_AT.x, 3, SPAWN_LOOK_AT.z] },
+  default: DESKTOP_START,
   spawn: { pos: [SPAWN.x, 1.65, SPAWN.z], target: [SPAWN_LOOK_AT.x, 1.65, SPAWN_LOOK_AT.z] },
+  wellpad: { pos: [10.5, 2.4, 1.5], target: [0.5, 3, -12] },
   overview: { pos: [150, 95, 95], target: [30, 0, -80] },
   gc: { pos: [92, 14, -52], target: [45, 2, -105] },
   flare: { pos: [-22, 6, -140], target: [-62, 14, -178] },
@@ -96,12 +100,28 @@ timer.connect(document);
 const t0 = performance.now();
 diagnostics.info.extra.status = 'loading oilfield kit…';
 
-loadKit(renderer)
+const spawnForward = SPAWN_LOOK_AT.clone().sub(SPAWN).setY(0).normalize();
+const statusPos = SPAWN.clone().addScaledVector(spawnForward, 3.5);
+statusPos.y = groundAt(statusPos.x, statusPos.z) + 1.7;
+const loading = createLoadingStatus(scene, { position: statusPos, lookAt: new THREE.Vector3(SPAWN.x, statusPos.y, SPAWN.z) });
+
+loadKit(renderer, (e) => {
+  loading.progress(e.loaded, e.lengthComputable ? e.total : 0);
+  diagnostics.info.extra.status = `loading oilfield kit… ${(e.loaded / 1048576).toFixed(1)} MB`;
+})
   .then((kit) => {
-    oilfield = buildOilfield(kit, { renderer });
+    loading.building();
+    oilfield = buildOilfield(kit, { renderer, lodDistance: profile.pumpjackLod });
     scene.add(oilfield.group);
     detailMeshes.push(...oilfield.detail);
-    walk = createWalkBlockers(oilfield.blockers);
+    const sy = station.rotation.y;
+    walk = createWalkBlockers([...oilfield.blockers, {
+      cx: station.position.x, cz: station.position.z, c: Math.cos(sy), s: Math.sin(sy), x0: -1.75, x1: 1.95, z0: -0.2, z1: 0.2,
+    }]);
+    // the arrival point must be clear of every blocker (checked with a standing-person radius)
+    for (const [dx, dz] of [[0, 0], [0.6, 0], [-0.6, 0], [0, 0.6], [0, -0.6]]) {
+      if (walk.resolve(SPAWN.x + dx, SPAWN.z + dz)) console.warn('VR spawn overlaps a walk blocker', SPAWN, dx, dz);
+    }
     flare = createFlare(oilfield.flareTip);
     scene.add(flare.group);
     setMonth(current);
@@ -111,21 +131,28 @@ loadKit(renderer)
       getTime: () => timer.getElapsed(),
     });
     const s = oilfield.stats;
+    loading.done();
     diagnostics.info.extra.status = `ready in ${((performance.now() - t0) / 1000).toFixed(1)} s`;
     diagnostics.info.extra.kit = `${kit.stats.props} props  ${kit.stats.materials} mats  ${kit.stats.textures} tex (KTX2)`;
     diagnostics.info.extra.site = `${oilfield.registry.length} equipment  ${s.batches} batches  ${s.pumpjacks.units} pumpjacks (${s.pumpjacks.drawCalls} inst. draws)`;
     diagnostics.info.extra.infra = `${(s.pipelines.metres / 1000).toFixed(2)} km pipe  ${s.pipelines.supports} supports  ${s.poles} poles  ${s.fenceMetres} m fence`;
+    diagnostics.info.extra.lod = `pumpjack ${(s.pumpjacks.trianglesPerUnit / 1000).toFixed(1)}k / ${(s.pumpjacks.trianglesPerUnitLod / 1000).toFixed(1)}k tris (LOD1 > ${profile.pumpjackLod} m)`;
     // Phase 3 hook: equipment metadata registry (placeholder status, no live data)
-    window.ecoOil = { registry: oilfield.registry, site: oilfield.site, scene };
+    window.ecoOil = {
+      registry: oilfield.registry, site: oilfield.site, scene, profile: profileScene,
+      /** Walk-collision probe: push-out vector for a head position, or null if walkable. */
+      probeWalk: (x, z) => (walk.resolve(x, z) ? { ...walk.resolve(x, z) } : null),
+    };
   })
   .catch((err) => {
     console.error('Oilfield failed to build', err);
     diagnostics.info.extra.error = `oilfield failed: ${err.message}`;
+    loading.error(err.message || String(err));
   });
 
 // ------------------------------------------------------------------ info station: panel + monthly bar chart
 const station = new THREE.Group();
-station.position.set(7.2, groundAt(7.2, 2.6), 2.6);
+station.position.set(STATION_POSITION.x, groundAt(STATION_POSITION.x, STATION_POSITION.z), STATION_POSITION.z);
 station.lookAt(SPAWN.x, station.position.y, SPAWN.z);
 scene.add(station);
 
@@ -248,8 +275,15 @@ for (let i = 0; i < 2; i++) {
 const MOVE_SPEED = 2.5; // m/s, comfortable walking pace
 const BOOST_SPEED = 5; // m/s while the left stick is pressed in (user-held only)
 const TURN_SPEED = Math.PI / 2; // rad/s at full stick
+const SNAP_ANGLE = Math.PI / 6; // 30° per flick in snap-turn mode
+const SNAP_THRESHOLD = 0.7;
 const SMOOTHING = 8; // higher = snappier response
 const DEADZONE = 0.15;
+// Turning comfort option: smooth (default) or snap. ?turn=snap starts in snap mode;
+// clicking the right thumbstick toggles it in the headset.
+let snapTurn = params.get('turn') === 'snap';
+let snapArmed = true;
+let lastRightStickClick = false;
 const velocity = new THREE.Vector3();
 const targetVelocity = new THREE.Vector3();
 let turnRate = 0;
@@ -316,6 +350,7 @@ function updateLocomotion(dt) {
 
   targetVelocity.set(0, 0, 0);
   let targetTurn = 0;
+  let snapStep = 0;
 
   for (const source of session.inputSources) {
     if (!source.gamepad) continue;
@@ -332,7 +367,23 @@ function updateLocomotion(dt) {
       targetVelocity.addScaledVector(forward, -y * speed);
       targetVelocity.addScaledVector(right, x * speed);
     } else if (source.handedness === 'right') {
-      targetTurn = -x * TURN_SPEED;
+      const click = !!source.gamepad.buttons[3]?.pressed;
+      if (click && !lastRightStickClick) {
+        snapTurn = !snapTurn;
+        turnRate = 0;
+      }
+      lastRightStickClick = click;
+      if (snapTurn) {
+        // one step per flick: the stick must return toward centre before the next step
+        if (snapArmed && Math.abs(rawX) > SNAP_THRESHOLD) {
+          snapStep = -Math.sign(rawX) * SNAP_ANGLE;
+          snapArmed = false;
+        } else if (Math.abs(rawX) < 0.3) {
+          snapArmed = true;
+        }
+      } else {
+        targetTurn = -x * TURN_SPEED;
+      }
     }
   }
 
@@ -350,9 +401,9 @@ function updateLocomotion(dt) {
     rig.position.z = WALK_CENTER.y + (dz * WALK_RADIUS) / r;
   }
 
-  if (Math.abs(turnRate) > 1e-4) {
+  const angle = snapTurn ? snapStep : turnRate * dt;
+  if (Math.abs(angle) > 1e-6) {
     // Rotate around the head, not the rig origin, so the view doesn't swing sideways.
-    const angle = turnRate * dt;
     renderer.xr.getCamera().getWorldPosition(headWorld);
     headWorld.y = rig.position.y;
     rig.position.sub(headWorld).applyAxisAngle(UP, angle).add(headWorld);
@@ -373,6 +424,35 @@ window.addEventListener('resize', () => {
   renderer.setSize(window.innerWidth, window.innerHeight);
 });
 
+// ------------------------------------------------------------------ profiling
+let passFrame = 0;
+const passes = { main: { calls: 0, tris: 0 }, total: { calls: 0, tris: 0 } };
+
+/**
+ * Console helper (window.ecoOil.profile()): triangles and draw calls per top-level
+ * scene group, split into what is drawn in the main pass and what casts shadows.
+ * Instanced meshes count every active instance; frustum culling is not applied.
+ */
+function profileScene() {
+  const rows = new Map();
+  for (const top of scene.children) {
+    const row = { group: top.name || top.type, meshes: 0, tris: 0, shadowTris: 0 };
+    top.traverse((o) => {
+      if (!o.isMesh || !o.visible) return;
+      const g = o.geometry;
+      const tris = ((g.index ? g.index.count : g.attributes.position.count) / 3) * (o.isInstancedMesh ? o.count : 1);
+      row.meshes++;
+      row.tris += tris;
+      if (o.castShadow) row.shadowTris += tris;
+    });
+    if (row.meshes) rows.set(row.group, row);
+  }
+  const out = [...rows.values()].sort((a, b) => b.tris - a.tris)
+    .map((r) => ({ ...r, tris: Math.round(r.tris), shadowTris: Math.round(r.shadowTris) }));
+  console.table(out);
+  return { groups: out, lastFrame: passes };
+}
+
 // ------------------------------------------------------------------ frame loop
 const viewer = new THREE.Vector3();
 const viewDir = new THREE.Vector3();
@@ -391,8 +471,11 @@ renderer.setAnimationLoop((timestamp) => {
   viewDir.y = 0;
   viewDir.normalize();
 
-  // near pumpjacks cast shadows; far ones skip the shadow pass
-  oilfield?.update(t, dt, sun.centre, sun.extent + 28);
+  // near pumpjacks cast shadows; far ones skip the shadow pass and switch to the LOD mesh
+  if (oilfield) {
+    oilfield.pumpjacks.setLodDistance(profile.pumpjackLod * (quality.state.detailDistance / profile.detailDistance));
+    oilfield.update(t, dt, sun.centre, sun.extent + 28, viewer);
+  }
   flare?.update(dt);
   clouds.update(dt, viewer);
   if (xr) {
@@ -407,7 +490,23 @@ renderer.setAnimationLoop((timestamp) => {
   ambience?.update();
 
   diagnostics.info.extra.quality = `level ${quality.state.level}  target ${quality.state.target} fps  detail ${Math.round(quality.state.detailDistance)} m`;
-  diagnostics.info.extra.audio = ambience ? (ambience.started ? (ambience.muted ? 'muted' : 'on') : 'off (click / M)') : '-';
+  diagnostics.info.extra.audio = ambience ? ambience.status : '-';
+  if (oilfield) {
+    const c = oilfield.pumpjacks.classes;
+    diagnostics.info.extra.pumpjacks = `near ${c.near}  mid ${c.mid}  LOD ${c.far}  turn ${snapTurn ? 'snap 30°' : 'smooth'}`;
+  }
+  // every ~2 s skip one shadow-map refresh to measure the main pass alone (shadow = total - main)
+  passFrame = (passFrame + 1) % 120;
+  const measureMain = passFrame === 0 && renderer.shadowMap.autoUpdate;
+  if (measureMain) renderer.shadowMap.autoUpdate = false;
   diagnostics.update(dt);
   renderer.render(scene, camera);
+  const r = renderer.info.render;
+  if (measureMain) {
+    renderer.shadowMap.autoUpdate = true;
+    passes.main = { calls: r.calls, tris: r.triangles };
+  } else if (passFrame === 1) {
+    passes.total = { calls: r.calls, tris: r.triangles };
+    diagnostics.info.extra.passes = `main ${passes.main.calls} calls ${(passes.main.tris / 1000).toFixed(0)}k  shadow ${passes.total.calls - passes.main.calls} calls ${((passes.total.tris - passes.main.tris) / 1000).toFixed(0)}k`;
+  }
 });

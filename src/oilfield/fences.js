@@ -61,13 +61,24 @@ export function buildFences(fences, bund, { batcher, kit, heightAt, renderer }) 
   const panelPos = [];
   const panelUv = [];
   const panelNor = [];
+  const blockers = [];
   let metres = 0;
+  // thin walk blocker along a straight wall segment (axis-aligned runs only)
+  const wall = (x0, z0, x1, z1, half) => {
+    const alongX = Math.abs(x1 - x0) >= Math.abs(z1 - z0);
+    const len = Math.hypot(x1 - x0, z1 - z0);
+    blockers.push({
+      cx: (x0 + x1) / 2, cz: (z0 + z1) / 2, c: alongX ? 1 : 0, s: alongX ? 0 : 1,
+      x0: -len / 2, x1: len / 2, z0: -half, z1: half,
+    });
+  };
 
   for (const f of fences) {
     const { runs: list, gates } = runs(f);
     for (const [x0, z0, x1, z1] of list) {
       const len = Math.hypot(x1 - x0, z1 - z0);
       metres += len;
+      wall(x0, z0, x1, z1, 0.08);
       const n = Math.max(1, Math.round(len / POST_SPACING));
       const tops = [];
       const strand = [];
@@ -120,6 +131,7 @@ export function buildFences(fences, bund, { batcher, kit, heightAt, renderer }) 
     const { x0, z0, x1, z1, height, thickness } = bund;
     const edges = [[x0, z0, x1, z0], [x1, z0, x1, z1], [x1, z1, x0, z1], [x0, z1, x0, z0]];
     for (const [ax, az, bx, bz] of edges) {
+      wall(ax, az, bx, bz, thickness / 2);
       const len = Math.hypot(bx - ax, bz - az);
       const n = Math.ceil(len / 6);
       for (let i = 0; i < n; i++) {
@@ -135,5 +147,5 @@ export function buildFences(fences, bund, { batcher, kit, heightAt, renderer }) 
       }
     }
   }
-  return { mesh, stats: { metres } };
+  return { mesh, blockers, stats: { metres } };
 }

@@ -11,8 +11,8 @@ const fromBlender = ([x, y, z]) => new THREE.Vector3(x, z, -y);
  *   materials  Map<name, Material> — one shared instance per material name
  *   pumpjack   { nodes: Object3D[], clip } animated unit at the origin
  */
-export async function loadKit(renderer) {
-  const { gltf, entry } = await loadGLTF('oilfield_kit', renderer);
+export async function loadKit(renderer, onProgress) {
+  const { gltf, entry } = await loadGLTF('oilfield_kit', renderer, onProgress);
   const aniso = Math.min(4, renderer.capabilities.getMaxAnisotropy());
   const materials = new Map();
   const textures = new Set();

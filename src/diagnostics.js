@@ -15,14 +15,16 @@ export function createDiagnostics(renderer) {
   });
   document.body.appendChild(dom);
 
+  const W = 512;
+  const H = 384;
   const canvas = document.createElement('canvas');
-  canvas.width = 512;
-  canvas.height = 320;
+  canvas.width = W;
+  canvas.height = H;
   const ctx = canvas.getContext('2d');
   const tex = new THREE.CanvasTexture(canvas);
   tex.colorSpace = THREE.SRGBColorSpace;
   const panel = new THREE.Mesh(
-    new THREE.PlaneGeometry(0.16, 0.1),
+    new THREE.PlaneGeometry(0.16, 0.12),
     new THREE.MeshBasicMaterial({ map: tex, transparent: true, depthTest: false, fog: false, toneMapped: false })
   );
   panel.renderOrder = 999;
@@ -61,18 +63,22 @@ export function createDiagnostics(renderer) {
     return out;
   }
 
+  // the wrist panel only has room for the lines that matter while testing in the headset
+  const VR_LINES = /^(draw calls|mode|display|passes|quality|pumpjacks|audio|status|error)/;
+
   function draw(text) {
-    ctx.clearRect(0, 0, 512, 320);
+    ctx.clearRect(0, 0, W, H);
     ctx.fillStyle = 'rgba(8,12,20,0.82)';
-    ctx.fillRect(0, 0, 512, 320);
+    ctx.fillRect(0, 0, W, H);
     ctx.fillStyle = fps >= 68 ? '#7ee787' : fps >= 55 ? '#f2cc60' : '#ff7b72';
     ctx.font = 'bold 30px monospace';
-    ctx.fillText(`${fps.toFixed(0)} FPS`, 16, 40);
+    ctx.fillText(`${fps.toFixed(0)} FPS  ${frameMs.toFixed(1)} ms  worst ${worstMs.toFixed(0)}`, 16, 40);
     ctx.fillStyle = '#d6e2ee';
-    ctx.font = '19px monospace';
-    text.slice(1).forEach((l, i) => ctx.fillText(l, 16, 78 + i * 30));
+    ctx.font = '18px monospace';
+    text.slice(1).filter((l) => VR_LINES.test(l)).slice(0, 10)
+      .forEach((l, i) => ctx.fillText(l.length > 46 ? `${l.slice(0, 45)}…` : l, 16, 76 + i * 28));
     ctx.fillStyle = '#7d8590';
-    ctx.fillText('X: hide/show diagnostics', 16, 300);
+    ctx.fillText('X diagnostics · Y sound · R-stick click: turn mode', 16, H - 14);
     tex.needsUpdate = true;
   }
 

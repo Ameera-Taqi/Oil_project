@@ -611,6 +611,38 @@ PROPS = [
 ]
 
 
+PUMPJACK_LOD_RATIO = 0.28
+
+
+def pumpjack_lods(objects, ratio=PUMPJACK_LOD_RATIO):
+    """Distance LOD for each animated pumpjack group: a decimated copy parented to the
+    group at identity, so it follows the same animation. Named PJL_<group>; the
+    Decimate modifier is applied by the glTF exporter (export_apply)."""
+    lods = []
+    for obj in [o for o in objects if o.name.startswith('PJ_')]:
+        lod = obj.copy()
+        lod.data = obj.data.copy()
+        lod.animation_data_clear()
+        lod.name = 'PJL_' + obj.name[3:]
+        for c in obj.users_collection:
+            c.objects.link(lod)
+        lod.parent = obj
+        lod.matrix_parent_inverse.identity()
+        lod.location = (0, 0, 0)
+        lod.rotation_mode = 'XYZ'
+        lod.rotation_euler = (0, 0, 0)
+        lod.scale = (1, 1, 1)
+        lod.hide_render = True  # keep previews showing LOD0 only
+        for mod in list(lod.modifiers):
+            lod.modifiers.remove(mod)
+        dec = lod.modifiers.new('LOD1', 'DECIMATE')
+        dec.decimate_type = 'COLLAPSE'
+        dec.ratio = ratio
+        dec.use_collapse_triangulate = True
+        lods.append(lod)
+    return lods
+
+
 def build(ctx):
     m = M.facility_library(ctx.tex_dir, ctx.quality)
     pj = pumpjack.build(ctx)
@@ -645,6 +677,7 @@ def build(ctx):
         'pumpjack': pj['meta'],
         'flow_z': FLOW_Z,
         'rack_z': RACK_Z,
+        'pumpjack_lod_ratio': PUMPJACK_LOD_RATIO,
     }
     return dict(objects=objects, preview_shots=shots, preview_frame=pj['preview_frame'], meta=meta,
-                ground_size=int(cursor * 2 + 80))
+                ground_size=int(cursor * 2 + 80), post_bake=pumpjack_lods)

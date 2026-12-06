@@ -4,7 +4,7 @@ import { box, cylinder, placement } from './geometry.js';
 const ATLAS_W = 2048;
 const ATLAS_H = 2048;
 const COLS = 4;
-const ROWS = 6;
+const ROWS = 8;
 const FONT = '"Helvetica Neue", Arial, "Noto Sans Arabic", "Geeza Pro", sans-serif';
 
 function fitText(g, text, size, maxW, weight = '') {
@@ -59,6 +59,89 @@ function paint(g, s, w, h) {
       g.textAlign = 'center';
       fitText(g, `${s.title} · ${s.ar}`, h * 0.085, w * 0.92, 'bold');
       g.fillText(`${s.title} · ${s.ar}`, cx, h * 0.93);
+    });
+  } else if (s.style === 'stop') {
+    g.fillStyle = '#f4f3ef';
+    g.fillRect(0, 0, w, h);
+    const r = Math.min(w, h) * 0.48;
+    const octagon = (rad) => {
+      g.beginPath();
+      for (let k = 0; k < 8; k++) {
+        const a = Math.PI / 8 + (k * Math.PI) / 4;
+        g.lineTo(w / 2 + Math.cos(a) * rad, h / 2 + Math.sin(a) * rad);
+      }
+      g.closePath();
+    };
+    octagon(r);
+    g.fillStyle = '#ffffff';
+    g.fill();
+    octagon(r * 0.92);
+    g.fillStyle = '#b71c1c';
+    g.fill();
+    g.fillStyle = '#ffffff';
+    g.textAlign = 'center';
+    g.textBaseline = 'middle';
+    fitText(g, s.title, r * 0.62, r * 1.5, 'bold');
+    g.fillText(s.title, w / 2, h / 2 - r * 0.2);
+    fitText(g, s.ar, r * 0.42, r * 1.2, 'bold');
+    g.fillText(s.ar, w / 2, h / 2 + r * 0.38);
+  } else if (s.style === 'tag') {
+    // equipment identification plate: engraved-style black on white with a yellow/black hazard edge
+    g.fillStyle = '#f2f0ea';
+    g.fillRect(0, 0, w, h);
+    const band = h * 0.12;
+    for (let x = -h; x < w + h; x += band * 2) {
+      g.fillStyle = '#e2b11f';
+      g.fillRect(x, h - band, band, band);
+      g.fillStyle = '#1b1b1b';
+      g.fillRect(x + band, h - band, band, band);
+    }
+    g.fillStyle = '#15181b';
+    g.textAlign = 'left';
+    g.textBaseline = 'top';
+    fitText(g, s.title, h * 0.42, w - pad * 2, 'bold');
+    g.fillText(s.title, pad, pad * 0.6);
+    for (const line of s.lines ?? []) {
+      fitText(g, line, h * 0.17, w - pad * 2);
+      g.fillText(line, pad, h * 0.56);
+    }
+  } else if (s.style === 'mandatory') {
+    g.fillStyle = '#f4f3ef';
+    g.fillRect(0, 0, w, h);
+    g.fillStyle = '#1565c0';
+    g.fillRect(0, 0, w, h * 0.28);
+    g.fillStyle = '#fff';
+    g.textAlign = 'center';
+    g.textBaseline = 'middle';
+    fitText(g, 'MANDATORY  ·  إلزامي', h * 0.15, w * 0.9, 'bold');
+    g.fillText('MANDATORY  ·  إلزامي', w / 2, h * 0.14);
+    // hard-hat pictogram
+    const cx = h * 0.24;
+    const cy = h * 0.62;
+    g.fillStyle = '#1565c0';
+    g.beginPath();
+    g.arc(cx, cy, h * 0.17, 0, Math.PI * 2);
+    g.fill();
+    g.fillStyle = '#fff';
+    g.beginPath();
+    g.arc(cx, cy + h * 0.03, h * 0.1, Math.PI, 0);
+    g.fill();
+    g.fillRect(cx - h * 0.13, cy + h * 0.03, h * 0.26, h * 0.03);
+    g.fillStyle = '#15181b';
+    g.textAlign = 'left';
+    g.textBaseline = 'top';
+    const left = h * 0.47;
+    fitText(g, s.title, h * 0.13, w - left - pad, 'bold');
+    g.fillText(s.title, left, h * 0.33);
+    g.textAlign = 'right';
+    g.direction = 'rtl';
+    fitText(g, s.ar, h * 0.1, w - left - pad, 'bold');
+    g.fillText(s.ar, w - pad, h * 0.49);
+    g.direction = 'ltr';
+    g.textAlign = 'left';
+    (s.lines ?? []).forEach((line, k) => {
+      fitText(g, line, h * 0.085, w - left - pad);
+      g.fillText(line, left, h * 0.65 + k * h * 0.12);
     });
   } else if (s.style === 'muster') {
     g.fillStyle = '#16794a';

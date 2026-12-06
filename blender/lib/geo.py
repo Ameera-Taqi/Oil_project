@@ -337,4 +337,11 @@ def merge(name, objs, pivot=(0, 0, 0), col=None, tiles=None):
 
 
 def triangle_count(obj):
-    return sum(len(p.vertices) - 2 for p in obj.data.polygons)
+    """Triangles as exported (modifiers such as Decimate evaluated)."""
+    if not obj.modifiers:
+        return sum(len(p.vertices) - 2 for p in obj.data.polygons)
+    ev = obj.evaluated_get(bpy.context.evaluated_depsgraph_get())
+    me = ev.to_mesh()
+    n = sum(len(p.vertices) - 2 for p in me.polygons)
+    ev.to_mesh_clear()
+    return n
