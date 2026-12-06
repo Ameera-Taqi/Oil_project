@@ -287,24 +287,32 @@ export function buildSigns(signs, { batcher, kit, heightAt, renderer }) {
   const nor = [];
   const uv = [];
   const idx = [];
-  signs.slice(0, COLS * ROWS).forEach((s, i) => {
-    const col = i % COLS;
-    const row = Math.floor(i / COLS);
-    // cell area used matches the plate aspect so text is not stretched
-    const aspect = s.w / s.h;
-    const pw = Math.min(cw, ch * aspect) - 8;
-    const ph = pw / aspect;
-    const ox = col * cw + 4;
-    const oy = row * ch + 4;
-    g.save();
-    g.translate(ox, oy);
-    g.beginPath();
-    g.rect(0, 0, pw, ph);
-    g.clip();
-    paint(g, s, pw, ph);
-    g.restore();
+  // signs with the same `art` key (identical plates) share one atlas cell
+  const cells = new Map();
+  let placed = 0;
+  for (const s of signs) {
+    let cell = s.art && cells.get(s.art);
+    if (!cell) {
+      if (placed >= COLS * ROWS) continue;
+      const col = placed % COLS;
+      const row = Math.floor(placed / COLS);
+      placed++;
+      // cell area used matches the plate aspect so text is not stretched
+      const aspect = s.w / s.h;
+      const pw = Math.min(cw, ch * aspect) - 8;
+      cell = { pw, ph: pw / aspect, ox: col * cw + 4, oy: row * ch + 4 };
+      if (s.art) cells.set(s.art, cell);
+      g.save();
+      g.translate(cell.ox, cell.oy);
+      g.beginPath();
+      g.rect(0, 0, cell.pw, cell.ph);
+      g.clip();
+      paint(g, s, cell.pw, cell.ph);
+      g.restore();
+    }
+    const { pw, ph, ox, oy } = cell;
 
-    const ground = heightAt(s.x, s.z);
+    const ground = s.ground ?? heightAt(s.x, s.z);
     const cy = ground + (s.y ?? 1.25 + s.h / 2);
     const m = placement(s.x, cy, s.z, s.face);
     const u0 = ox / ATLAS_W;
@@ -332,7 +340,7 @@ export function buildSigns(signs, { batcher, kit, heightAt, renderer }) {
         batcher.addGeometry(cylinder(p.x, ground - 0.3, p.z, 0.035, cy - ground + hh + 0.25, 8, { tile: 1 }), galv, { layer: 'detail' });
       }
     }
-  });
+  }
 
   const tex = new THREE.CanvasTexture(canvas);
   tex.colorSpace = THREE.SRGBColorSpace;
@@ -349,5 +357,5 @@ export function buildSigns(signs, { batcher, kit, heightAt, renderer }) {
   mesh.name = 'Signs';
   mesh.matrixAutoUpdate = false;
   mesh.receiveShadow = true;
-  return { mesh, count: Math.min(signs.length, COLS * ROWS) };
+  return { mesh, count: idx.length / 6, cells: placed };
 }

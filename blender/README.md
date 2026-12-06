@@ -74,4 +74,4 @@ Before using a third-party model:
 ## Quest budget (whole scene)
 
 The target is below about 200 draw calls, 500k triangles, and roughly 80 MB of texture memory, with a single shadow-casting light.
-The oilfield kit alone is ~5.1 MB (Draco + KTX2), ~81k tris, 14 materials.
+The oilfield kit alone is ~6.2 MB (Draco + KTX2), ~87k tris, 16 materials.

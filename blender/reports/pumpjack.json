@@ -1,7 +1,7 @@
 {
   "glb": "public/assets/models/pumpjack.glb",
-  "glb_bytes": 9701540,
-  "glb_mb": 9.25,
+  "glb_bytes": 3175300,
+  "glb_mb": 3.03,
   "triangles_total": 21436,
   "objects": {
     "Static": {
@@ -9,8 +9,9 @@
       "materials": [
         "M_Concrete",
         "M_SteelDark",
-        "M_PaintTeal",
         "M_PaintYellow",
+        "M_PaintBlue",
+        "M_PaintCrimson",
         "M_PaintGrey",
         "M_Rubber"
       ]
@@ -18,16 +19,15 @@
     "Crank": {
       "triangles": 2068,
       "materials": [
-        "M_PaintTeal",
+        "M_PaintCrimson",
         "M_SteelDark",
-        "M_PaintYellow",
         "M_PolishedSteel"
       ]
     },
     "WalkingBeam": {
       "triangles": 3168,
       "materials": [
-        "M_PaintTeal",
+        "M_PaintCrimson",
         "M_SteelDark",
         "M_PolishedSteel",
         "M_PaintYellow"
@@ -37,7 +37,7 @@
       "triangles": 912,
       "materials": [
         "M_SteelDark",
-        "M_PaintTeal"
+        "M_PaintCrimson"
       ]
     },
     "RodString": {
@@ -54,11 +54,12 @@
       ]
     }
   },
-  "material_count": 7,
+  "material_count": 8,
   "materials": [
     "M_Concrete",
+    "M_PaintBlue",
+    "M_PaintCrimson",
     "M_PaintGrey",
-    "M_PaintTeal",
     "M_PaintYellow",
     "M_PolishedSteel",
     "M_Rubber",
@@ -70,12 +71,12 @@
       1024
     ],
     "concrete_orm": [
-      1024,
-      1024
+      512,
+      512
     ],
     "concrete_normal": [
-      1024,
-      1024
+      512,
+      512
     ],
     "steel_dark_color": [
       512,
@@ -89,29 +90,41 @@
       512,
       512
     ],
-    "paint_teal_color": [
-      1024,
-      1024
-    ],
-    "paint_teal_orm": [
-      1024,
-      1024
-    ],
-    "paint_teal_normal": [
-      1024,
-      1024
-    ],
     "paint_yellow_color": [
       1024,
       1024
     ],
     "paint_yellow_orm": [
+      512,
+      512
+    ],
+    "paint_yellow_normal": [
+      512,
+      512
+    ],
+    "paint_blue_color": [
       1024,
       1024
     ],
-    "paint_yellow_normal": [
+    "paint_blue_orm": [
+      512,
+      512
+    ],
+    "paint_blue_normal": [
+      512,
+      512
+    ],
+    "paint_crimson_color": [
       1024,
       1024
+    ],
+    "paint_crimson_orm": [
+      512,
+      512
+    ],
+    "paint_crimson_normal": [
+      512,
+      512
     ],
     "paint_grey_color": [
       512,
@@ -126,7 +139,7 @@
       512
     ]
   },
-  "texture_count": 15,
+  "texture_count": 18,
   "asset": "Pumpjack",
   "real_world_scale": "metres (1 unit = 1 m)",
   "overall_length_m": 10.5,
@@ -155,6 +168,6 @@
     "blender/previews/pumpjack/crank_detail.png",
     "blender/previews/pumpjack/horsehead_detail.png"
   ],
-  "build_seconds": 21.4,
+  "build_seconds": 18.2,
   "blend": "blender/source/pumpjack.blend"
 }

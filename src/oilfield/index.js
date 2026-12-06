@@ -78,6 +78,21 @@ function contactShadow(e) {
   };
 }
 
+/**
+ * Danger plates wired to both long sides of a pumpjack's crank guard fence
+ * (fence at local z = ±1.8 m, rails at 0.55 / 1.1 m). All share one atlas cell.
+ */
+const FENCE_SIGN = { w: 0.64, h: 0.44, y: 0.83, style: 'danger', art: 'pj-fence', title: 'Moving machinery',
+  ar: 'آلات متحركة', lines: ['Keep clear while operating'], wall: true };
+function fenceSigns(unit) {
+  const ground = new THREE.Vector3().setFromMatrixPosition(unit.matrix).y;
+  const yaw = new THREE.Euler().setFromRotationMatrix(unit.matrix, 'YXZ').y;
+  return [1, -1].map((side) => {
+    const p = new THREE.Vector3(-3.1, 0, 1.85 * side).applyMatrix4(unit.matrix);
+    return { ...FENCE_SIGN, id: `SG-FENCE-${unit.id}${side}`, x: p.x, z: p.z, ground, face: side > 0 ? yaw : yaw + Math.PI };
+  });
+}
+
 export function buildOilfield(kit, { renderer, lodDistance = 90 }) {
   const group = new THREE.Group();
   group.name = 'Oilfield';
@@ -116,7 +131,7 @@ export function buildOilfield(kit, { renderer, lodDistance = 90 }) {
   const ctx = { batcher, kit, anchor, heightAt, roadDistance, renderer };
   const pipeStats = buildPipelines(PIPELINES, ctx);
   const fences = buildFences(FENCES, BUND, ctx);
-  const signs = buildSigns(SIGNS, ctx);
+  const signs = buildSigns([...SIGNS, ...units.flatMap(fenceSigns)], ctx);
   const power = buildPower(POWER_LINES, ctx);
   const socks = buildWindsocks(WINDSOCKS, ctx);
   const entrance = buildEntrance(ENTRANCE, { ...ctx, roadNet: ROAD_NET });

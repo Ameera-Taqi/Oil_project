@@ -122,9 +122,11 @@ def _circle_pts(cx, cz, r, n=20):
 
 def build(ctx):
     mat = M.industrial_library(ctx.tex_dir, ctx.quality)
-    teal, yellow, grey = mat['paint_teal'], mat['paint_yellow'], mat['paint_grey']
+    yellow, grey = mat['paint_yellow'], mat['paint_grey']
+    red, blue = mat['paint_crimson'], mat['paint_blue']  # livery: red moving parts, blue Samson post, yellow base
     steel, conc, chrome, rubber = mat['steel'], mat['concrete'], mat['chrome'], mat['rubber']
-    tiles = {'M_Concrete': 2.5, 'M_PaintTeal': 1.6, 'M_PaintYellow': 1.4, 'M_PaintGrey': 1.2, 'M_SteelDark': 1.0}
+    tiles = {'M_Concrete': 2.5, 'M_PaintTeal': 1.6, 'M_PaintYellow': 1.4, 'M_PaintGrey': 1.2, 'M_SteelDark': 1.0,
+             'M_PaintCrimson': 1.6, 'M_PaintBlue': 1.6}
     col = geo.collection(NAME)
 
     L = pitman_length()
@@ -147,9 +149,9 @@ def build(ctx):
     zs = (FOUND_TOP + SKID_TOP) / 2
     hs = SKID_TOP - FOUND_TOP
     for y in (-0.5, 0.5):
-        geo.ibeam(f'skid{y}', (-5.6, y, zs), (2.75, y, zs), hs, 0.22, 0.014, 0.022, teal)
+        geo.ibeam(f'skid{y}', (-5.6, y, zs), (2.75, y, zs), hs, 0.22, 0.014, 0.022, yellow)
     for x in (-5.45, -4.1, -3.0, -1.9, -0.3, 1.0, 2.6):
-        geo.ibeam(f'skidx{x}', (x, -0.39, zs), (x, 0.39, zs), hs * 0.85, 0.16, 0.012, 0.018, teal)
+        geo.ibeam(f'skidx{x}', (x, -0.39, zs), (x, 0.39, zs), hs * 0.85, 0.16, 0.012, 0.018, yellow)
 
     # Samson post: four wide-flange legs, cap plate, bracing.
     top_z = B.z - 0.26
@@ -159,24 +161,24 @@ def build(ctx):
         f1 = Vector((B.x + 0.18, 0.30 * y_sign, top_z))
         r0 = Vector((B.x - 1.2, 0.85 * y_sign, SKID_TOP))
         r1 = Vector((B.x - 0.18, 0.30 * y_sign, top_z))
-        geo.ibeam(f'leg_f{y_sign}', f0, f1, 0.22, 0.16, 0.012, 0.018, teal, up=(1, 0, 0))
-        geo.ibeam(f'leg_r{y_sign}', r0, r1, 0.22, 0.16, 0.012, 0.018, teal, up=(1, 0, 0))
+        geo.ibeam(f'leg_f{y_sign}', f0, f1, 0.22, 0.16, 0.012, 0.018, blue, up=(1, 0, 0))
+        geo.ibeam(f'leg_r{y_sign}', r0, r1, 0.22, 0.16, 0.012, 0.018, blue, up=(1, 0, 0))
         legs.append((f0, f1, r0, r1))
         for t in (0.33, 0.66):
             a = f0.lerp(f1, t)
             b = r0.lerp(r1, t)
-            geo.angle_iron(f'tie{y_sign}{t}', a, b, 0.09, 0.009, teal)
+            geo.angle_iron(f'tie{y_sign}{t}', a, b, 0.09, 0.009, blue)
         # diagonal in the side frame
-        geo.angle_iron(f'diag{y_sign}', f0.lerp(f1, 0.05), r0.lerp(r1, 0.33), 0.08, 0.008, teal)
-        geo.angle_iron(f'diag2{y_sign}', r0.lerp(r1, 0.36), f0.lerp(f1, 0.66), 0.08, 0.008, teal)
+        geo.angle_iron(f'diag{y_sign}', f0.lerp(f1, 0.05), r0.lerp(r1, 0.33), 0.08, 0.008, blue)
+        geo.angle_iron(f'diag2{y_sign}', r0.lerp(r1, 0.36), f0.lerp(f1, 0.66), 0.08, 0.008, blue)
         # base gussets
         for base in (f0, r0):
-            geo.box(f'gusset{base.x}{y_sign}', (0.34, 0.24, 0.025), (base.x, base.y, SKID_TOP + 0.012), teal, bevel=0.006)
+            geo.box(f'gusset{base.x}{y_sign}', (0.34, 0.24, 0.025), (base.x, base.y, SKID_TOP + 0.012), blue, bevel=0.006)
     # X-brace in the rear plane (the front plane carries the ladder).
     (_, _, lr0, lr1), (_, _, rr0, rr1) = legs
-    geo.angle_iron('xb1', lr0.lerp(lr1, 0.12), rr0.lerp(rr1, 0.55), 0.075, 0.008, teal)
-    geo.angle_iron('xb2', rr0.lerp(rr1, 0.12), lr0.lerp(lr1, 0.55), 0.075, 0.008, teal)
-    geo.box('post_cap', (0.62, 0.9, 0.06), (B.x, 0, top_z + 0.03), teal, bevel=0.01)
+    geo.angle_iron('xb1', lr0.lerp(lr1, 0.12), rr0.lerp(rr1, 0.55), 0.075, 0.008, blue)
+    geo.angle_iron('xb2', rr0.lerp(rr1, 0.12), lr0.lerp(lr1, 0.55), 0.075, 0.008, blue)
+    geo.box('post_cap', (0.62, 0.9, 0.06), (B.x, 0, top_z + 0.03), blue, bevel=0.01)
     for y in (-0.3, 0.3):
         geo.box(f'pillow{y}', (0.34, 0.16, 0.16), (B.x, y, B.z - 0.12), steel, bevel=0.02)
         geo.disc(f'pillow_cap{y}', (B.x, y, B.z), 0.12, 0.16, steel, segments=20, bevel=0.012)
@@ -195,22 +197,22 @@ def build(ctx):
         geo.tube(f'rung{i}', p + Vector((0, -0.21, 0)), p + Vector((0, 0.21, 0)), 0.014, yellow, segments=6)
 
     # Gear reducer on a raised sub-base.
-    geo.box('reducer_base', (2.2, 1.05, 0.26), (O.x - 0.35, 0, SKID_TOP + 0.13), teal, bevel=0.012)
+    geo.box('reducer_base', (2.2, 1.05, 0.26), (O.x - 0.35, 0, SKID_TOP + 0.13), yellow, bevel=0.012)
     I = Vector((O.x - 0.85, 0, O.z - 0.62))  # input (high-speed) shaft
     housing_bottom = SKID_TOP + 0.26
     prof = _hull(_circle_pts(O.x, O.z, 0.6, 28) + _circle_pts(I.x, I.z, 0.42, 20) +
                  [(O.x + 0.6, housing_bottom), (I.x - 0.42, housing_bottom)])
-    geo.prism('reducer_housing', prof, -0.42, 0.42, teal, bevel=0.03, bevel_segments=3)
+    geo.prism('reducer_housing', prof, -0.42, 0.42, red, bevel=0.03, bevel_segments=3)
     # bearing caps and split-line bolts
     for y in (-1, 1):
-        geo.disc(f'lss_cap{y}', (O.x, 0.46 * y, O.z), 0.25, 0.08, teal, segments=28, bevel=0.012)
+        geo.disc(f'lss_cap{y}', (O.x, 0.46 * y, O.z), 0.25, 0.08, red, segments=28, bevel=0.012)
         geo.bolts_ring(f'lss_bolt{y}', (O.x, 0.48 * y, O.z), 0.2, 8, 0.016, 0.04 * y, steel)
-        geo.disc(f'hss_cap{y}', (I.x, 0.45 * y, I.z), 0.16, 0.06, teal, segments=20, bevel=0.01)
+        geo.disc(f'hss_cap{y}', (I.x, 0.45 * y, I.z), 0.16, 0.06, red, segments=20, bevel=0.01)
     for x in (O.x - 1.0, O.x - 0.5, O.x, O.x + 0.35):
         geo.tube(f'split_bolt{x}', (x, -0.47, O.z), (x, 0.47, O.z), 0.016, steel, segments=6)
     geo.tube('breather', (O.x - 0.2, 0, O.z + 0.55), (O.x - 0.2, 0, O.z + 0.72), 0.03, steel, segments=8)
     geo.disc('breather_cap', (O.x - 0.2, 0, O.z + 0.74), 0.06, 0.04, steel, axis='Z', segments=10)
-    geo.box('lift_lug', (0.18, 0.05, 0.12), (O.x + 0.2, 0, O.z + 0.62), teal, bevel=0.008)
+    geo.box('lift_lug', (0.18, 0.05, 0.12), (O.x + 0.2, 0, O.z + 0.62), red, bevel=0.008)
     geo.tube('hss_shaft', (I.x, -0.62, I.z), (I.x, 0.55, I.z), 0.055, steel, segments=12)
     geo.disc('brake_drum', (I.x, 0.6, I.z), 0.24, 0.12, steel, segments=24, bevel=0.01)
 
@@ -218,7 +220,7 @@ def build(ctx):
     Mx, Mz = -4.6, SKID_TOP + 0.14 + 0.32
     for y in (-0.3, 0.3):
         geo.channel(f'motor_rail{y}', (Mx - 0.55, y, SKID_TOP + 0.07), (Mx + 0.55, y, SKID_TOP + 0.07), 0.14, 0.07,
-                    0.01, teal, up=(0, 0, 1))
+                    0.01, yellow, up=(0, 0, 1))
     geo.tube('motor_body', (Mx, -0.38, Mz), (Mx, 0.38, Mz), 0.3, grey, segments=24, bevel=0.0)
     for i in range(14):
         a = 2 * math.pi * i / 14
@@ -267,7 +269,7 @@ def build(ctx):
     geo.tube('casing_spool', (wx, 0, 0.36), (wx, 0, 0.66), 0.15, steel, segments=20)
     geo.disc('tubing_flange', (wx, 0, 0.7), 0.23, 0.07, steel, axis='Z', segments=24)
     geo.bolts_ring('tubing_bolt', (wx, 0, 0.73), 0.19, 8, 0.014, 0.04, steel, axis='Z')
-    geo.box('master_valve', (0.26, 0.26, 0.3), (wx, 0, 0.9), teal, bevel=0.025)
+    geo.box('master_valve', (0.26, 0.26, 0.3), (wx, 0, 0.9), red, bevel=0.025)
     geo.tube('valve_stem', (wx, 0.13, 0.9), (wx, 0.36, 0.9), 0.02, steel, segments=6)
     geo.disc('handwheel', (wx, 0.38, 0.9), 0.16, 0.025, yellow, segments=20, bevel=0.008)
     geo.disc('tee_flange_lo', (wx, 0, 1.07), 0.19, 0.05, steel, axis='Z', segments=20)
@@ -290,7 +292,7 @@ def build(ctx):
         yc = CRANK_Y * y_sign
         arm = [(O.x + R + 0.16, O.z + 0.15), (O.x + R + 0.16, O.z - 0.15), (O.x + 0.15, O.z - 0.3),
                (O.x - 1.55, O.z - 0.34), (O.x - 1.55, O.z + 0.34), (O.x + 0.15, O.z + 0.3)]
-        geo.prism(f'crank_arm{y_sign}', arm, yc - 0.06, yc + 0.06, teal, bevel=0.015)
+        geo.prism(f'crank_arm{y_sign}', arm, yc - 0.06, yc + 0.06, red, bevel=0.015)
         geo.disc(f'crank_hub{y_sign}', (O.x, yc - 0.06 * y_sign, O.z), 0.24, 0.16, steel, segments=24)
         # counterweights mounted inboard, two blocks per crank
         y_in0 = 0.6 * y_sign
@@ -299,7 +301,7 @@ def build(ctx):
                                       (math.radians(181.2), math.radians(214)))):
             outer = geo.arc(O.x, O.z, 1.62, a0, a1, 9)
             inner = list(reversed(geo.arc(O.x, O.z, 0.72, a0, a1, 5)))
-            geo.prism(f'cw{y_sign}{k}', outer + inner, min(y_in0, y_in1), max(y_in0, y_in1), yellow,
+            geo.prism(f'cw{y_sign}{k}', outer + inner, min(y_in0, y_in1), max(y_in0, y_in1), red,
                       bevel=0.025, bevel_segments=2)
         for r in (1.05, 1.35):
             for a in (math.radians(168), math.radians(192)):
@@ -313,23 +315,23 @@ def build(ctx):
 
     # ================================================================ WALKING BEAM (built level)
     beam_z = B.z + 0.42
-    geo.ibeam('beam', (B.x - 3.35, 0, beam_z), (B.x + 2.75, 0, beam_z), 0.62, 0.32, 0.02, 0.035, teal)
+    geo.ibeam('beam', (B.x - 3.35, 0, beam_z), (B.x + 2.75, 0, beam_z), 0.62, 0.32, 0.02, 0.035, red)
     for x in (-2.6, -1.6, -0.6, 0.55, 1.6, 2.4):
         for y in (-1, 1):
-            geo.box(f'stiff{x}{y}', (0.02, 0.14, 0.55), (B.x + x, 0.08 * y, beam_z), teal, bevel=0.0)
+            geo.box(f'stiff{x}{y}', (0.02, 0.14, 0.55), (B.x + x, 0.08 * y, beam_z), red, bevel=0.0)
     geo.box('saddle', (0.7, 0.4, 0.08), (B.x, 0, B.z + 0.07), steel, bevel=0.01)
     geo.box('saddle_block', (0.5, 0.3, 0.12), (B.x, 0, B.z + 0.02), steel, bevel=0.015)
     # equalizer bearing and bar
     E = B + E0
     geo.box('eq_bracket', (0.4, 0.34, beam_z - 0.31 - E.z + 0.05), (E.x, 0, (beam_z - 0.31 + E.z) / 2 + 0.02), steel,
             bevel=0.012)
-    geo.box('equalizer', (0.24, 2 * PITMAN_Y + 0.12, 0.24), (E.x, 0, E.z), teal, bevel=0.02)
+    geo.box('equalizer', (0.24, 2 * PITMAN_Y + 0.12, 0.24), (E.x, 0, E.z), red, bevel=0.02)
     geo.tube('eq_pin', (E.x, -PITMAN_Y - 0.1, E.z), (E.x, PITMAN_Y + 0.1, E.z), 0.05, chrome, segments=12)
     # horsehead: D-shaped welded box with grooved, flanged face
     a0, a1 = math.radians(-27), math.radians(24)
     face = geo.arc(B.x, B.z, A, a1, a0, 18)
     back = [(B.x + 2.55, B.z + 0.05), (B.x + 2.45, beam_z + 0.42)]
-    geo.prism('horsehead', face + back, -0.29, 0.29, yellow, bevel=0.025, bevel_segments=2)
+    geo.prism('horsehead', face + back, -0.29, 0.29, red, bevel=0.025, bevel_segments=2)
     for y_sign in (-1, 1):
         rim = geo.arc(B.x, B.z, A + 0.05, a1 + 0.01, a0 - 0.01, 18) + list(reversed(geo.arc(B.x, B.z, A - 0.06, a1, a0, 18)))
         geo.prism(f'hh_rim{y_sign}', rim, 0.24 * y_sign, 0.30 * y_sign, yellow, bevel=0.008)
@@ -337,7 +339,7 @@ def build(ctx):
             p0 = (B.x + (A - 0.08) * math.cos(ang), B.z + (A - 0.08) * math.sin(ang))
             p1 = (B.x + 2.6, B.z + 0.2 + 0.25 * k)
             rib = [p0, (p0[0], p0[1] + 0.05), (p1[0], p1[1] + 0.05), p1]
-            geo.prism(f'hh_rib{y_sign}{k}', rib, 0.29 * y_sign, 0.31 * y_sign, yellow, bevel=0.004)
+            geo.prism(f'hh_rib{y_sign}{k}', rib, 0.29 * y_sign, 0.31 * y_sign, red, bevel=0.004)
     geo.box('hh_latch', (0.25, 0.64, 0.1), (B.x + 2.6, 0, beam_z + 0.36), steel, bevel=0.01)
     for y in (-CABLE_Y, CABLE_Y):
         # wireline seated in the groove, from below the tangent sweep up to the top anchor
@@ -354,7 +356,7 @@ def build(ctx):
         y = PITMAN_Y * y_sign
         geo.box(f'pit_lower{y_sign}', (0.3, 0.13, 0.32), (0, y, 0.05), steel, bevel=0.02)
         geo.disc(f'pit_lower_cap{y_sign}', (0, y + 0.07 * y_sign, 0), 0.1, 0.03, steel, segments=16)
-        geo.tube(f'pit_tube{y_sign}', (0, y, 0.2), (0, y, L - 0.25), 0.075, teal, segments=14)
+        geo.tube(f'pit_tube{y_sign}', (0, y, 0.2), (0, y, L - 0.25), 0.075, red, segments=14)
         geo.box(f'pit_yoke{y_sign}', (0.2, 0.13, 0.32), (0, y, L - 0.1), steel, bevel=0.02)
     pitman = geo.merge('Pitman', geo.take_parts(), (0, 0, 0), col, tiles)
 

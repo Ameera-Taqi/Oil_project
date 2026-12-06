@@ -1,7 +1,7 @@
 {
   "glb": "public/assets/models/oilfield_kit.glb",
-  "glb_bytes": 5472100,
-  "glb_mb": 5.22,
+  "glb_bytes": 6534944,
+  "glb_mb": 6.23,
   "triangles_total": 87141,
   "objects": {
     "PJ_Static": {
@@ -9,8 +9,9 @@
       "materials": [
         "M_Concrete",
         "M_SteelDark",
-        "M_PaintTeal",
         "M_PaintYellow",
+        "M_PaintBlue",
+        "M_PaintCrimson",
         "M_PaintGrey",
         "M_Rubber"
       ]
@@ -18,16 +19,15 @@
     "PJ_Crank": {
       "triangles": 2068,
       "materials": [
-        "M_PaintTeal",
+        "M_PaintCrimson",
         "M_SteelDark",
-        "M_PaintYellow",
         "M_PolishedSteel"
       ]
     },
     "PJ_WalkingBeam": {
       "triangles": 3168,
       "materials": [
-        "M_PaintTeal",
+        "M_PaintCrimson",
         "M_SteelDark",
         "M_PolishedSteel",
         "M_PaintYellow"
@@ -37,7 +37,7 @@
       "triangles": 912,
       "materials": [
         "M_SteelDark",
-        "M_PaintTeal"
+        "M_PaintCrimson"
       ]
     },
     "PJ_RodString": {
@@ -231,8 +231,9 @@
       "materials": [
         "M_Concrete",
         "M_SteelDark",
-        "M_PaintTeal",
         "M_PaintYellow",
+        "M_PaintBlue",
+        "M_PaintCrimson",
         "M_PaintGrey",
         "M_Rubber"
       ]
@@ -240,16 +241,15 @@
     "PJL_Crank": {
       "triangles": 578,
       "materials": [
-        "M_PaintTeal",
+        "M_PaintCrimson",
         "M_SteelDark",
-        "M_PaintYellow",
         "M_PolishedSteel"
       ]
     },
     "PJL_WalkingBeam": {
       "triangles": 887,
       "materials": [
-        "M_PaintTeal",
+        "M_PaintCrimson",
         "M_SteelDark",
         "M_PolishedSteel",
         "M_PaintYellow"
@@ -259,7 +259,7 @@
       "triangles": 254,
       "materials": [
         "M_SteelDark",
-        "M_PaintTeal"
+        "M_PaintCrimson"
       ]
     },
     "PJL_RodString": {
@@ -276,13 +276,15 @@
       ]
     }
   },
-  "material_count": 14,
+  "material_count": 16,
   "materials": [
     "M_Cladding",
     "M_Concrete",
     "M_Galvanized",
     "M_Glass",
     "M_Lens",
+    "M_PaintBlue",
+    "M_PaintCrimson",
     "M_PaintGrey",
     "M_PaintRed",
     "M_PaintTeal",
@@ -318,18 +320,6 @@
       512,
       512
     ],
-    "paint_teal_color": [
-      1024,
-      1024
-    ],
-    "paint_teal_orm": [
-      512,
-      512
-    ],
-    "paint_teal_normal": [
-      512,
-      512
-    ],
     "paint_yellow_color": [
       1024,
       1024
@@ -339,6 +329,30 @@
       512
     ],
     "paint_yellow_normal": [
+      512,
+      512
+    ],
+    "paint_blue_color": [
+      1024,
+      1024
+    ],
+    "paint_blue_orm": [
+      512,
+      512
+    ],
+    "paint_blue_normal": [
+      512,
+      512
+    ],
+    "paint_crimson_color": [
+      1024,
+      1024
+    ],
+    "paint_crimson_orm": [
+      512,
+      512
+    ],
+    "paint_crimson_normal": [
       512,
       512
     ],
@@ -378,6 +392,18 @@
       512,
       512
     ],
+    "paint_teal_color": [
+      1024,
+      1024
+    ],
+    "paint_teal_orm": [
+      512,
+      512
+    ],
+    "paint_teal_normal": [
+      512,
+      512
+    ],
     "cladding_color": [
       512,
       512
@@ -403,7 +429,7 @@
       512
     ]
   },
-  "texture_count": 27,
+  "texture_count": 33,
   "asset": "OilfieldKit",
   "real_world_scale": "metres (1 unit = 1 m)",
   "props": {
@@ -620,6 +646,6 @@
     "blender/previews/oilfield_kit/drums.png",
     "blender/previews/oilfield_kit/cone.png"
   ],
-  "build_seconds": 36.4,
+  "build_seconds": 48.8,
   "blend": "blender/source/oilfield_kit.blend"
 }

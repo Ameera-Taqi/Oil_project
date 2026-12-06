@@ -95,12 +95,18 @@ def industrial_library(tex_dir, quality='high'):
     yellow = texture_set('paint_yellow', T.weathered_paint, hi, 23, tex_dir, paint_hex='#c4952c', rust_amount=0.32,
                          grime_amount=0.55)
     grey = texture_set('paint_grey', T.weathered_paint, lo, 37, tex_dir, paint_hex='#7d8184', rust_amount=0.2)
+    # pumpjack livery: signal-red moving parts, structural-blue Samson post
+    crimson = texture_set('paint_crimson', T.weathered_paint, hi, 29, tex_dir, paint_hex='#a8261b', rust_amount=0.26,
+                          grime_amount=0.5)
+    blue = texture_set('paint_blue', T.weathered_paint, hi, 31, tex_dir, paint_hex='#2b5c97', rust_amount=0.22)
     steel = texture_set('steel_dark', T.dark_steel, lo, 41, tex_dir)
     conc = texture_set('concrete', T.concrete, hi, 53, tex_dir)
     return {
         'paint_teal': pbr('M_PaintTeal', teal),
         'paint_yellow': pbr('M_PaintYellow', yellow),
         'paint_grey': pbr('M_PaintGrey', grey),
+        'paint_crimson': pbr('M_PaintCrimson', crimson),
+        'paint_blue': pbr('M_PaintBlue', blue),
         'steel': pbr('M_SteelDark', steel),
         'concrete': pbr('M_Concrete', conc, normal_strength=0.8),
         'chrome': pbr('M_PolishedSteel', None, color=(0.75, 0.75, 0.74), roughness=0.18, metallic=1.0),
