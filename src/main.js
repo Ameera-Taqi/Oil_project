@@ -391,7 +391,8 @@ renderer.setAnimationLoop((timestamp) => {
   viewDir.y = 0;
   viewDir.normalize();
 
-  oilfield?.update(t, dt);
+  // near pumpjacks cast shadows; far ones skip the shadow pass
+  oilfield?.update(t, dt, sun.centre, sun.extent + 28);
   flare?.update(dt);
   clouds.update(dt, viewer);
   if (xr) {

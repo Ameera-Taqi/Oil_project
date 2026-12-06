@@ -65,9 +65,9 @@ export function createFlare(tip) {
         float core = smoothstep( 0.5, 0.0, abs( x ) * 1.6 + y * 1.1 - n2 * 0.3 );
         // daylight gas flare: deep orange edges, yellow body, pale core near the tip
         vec3 col = mix( vec3( 0.95, 0.28, 0.05 ), vec3( 1.0, 0.62, 0.18 ), smoothstep( 0.15, 0.75, a ) );
-        col = mix( col, vec3( 1.0, 0.88, 0.6 ), core );
+        col = mix( col, vec3( 1.0, 0.78, 0.38 ), core * 0.8 );
         float alpha = clamp( a * 1.6, 0.0, 1.0 ) * ( 0.75 + 0.25 * uSize );
-        gl_FragColor = vec4( col * ( 1.05 + 0.25 * core ), alpha );
+        gl_FragColor = vec4( col * ( 0.95 + 0.1 * core ), alpha );
         #include <colorspace_fragment>
       }`,
     toneMapped: false,

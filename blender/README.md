@@ -6,9 +6,10 @@ Procedural, headless generation of oilfield assets. No manual Blender work is ne
 
 ```bash
 npm run assets            # every asset
-npm run assets:pumpjack   # one asset
+npm run assets:pumpjack   # standalone pumpjack (preview / kinematics)
+npm run assets:kit        # full oilfield kit (pumpjack + tanks, pipes props, vehicles…)
 npm run assets:textures   # ground textures for the web scene
-npm run assets:validate   # glTF validator + inspector on the pumpjack GLB
+npm run assets:validate   # glTF validator + inspector on the oilfield kit GLB
 ```
 
 Extra flags (after `--`): `--quality low` (512 px paint textures), `--no-previews`, `--no-ao`, `--no-draco`,
@@ -70,5 +71,5 @@ Before using a third-party model:
 
 ## Quest budget (whole scene)
 
-The target is below about 150 draw calls, 300k triangles, and roughly 60 MB of texture memory, with a single shadow-casting light.
-The current scene uses about 60 draw calls and 141k triangles.
+The target is below about 200 draw calls, 500k triangles, and roughly 80 MB of texture memory, with a single shadow-casting light.
+The oilfield kit alone is ~5.1 MB (Draco + KTX2), ~81k tris, 14 materials.
