@@ -334,6 +334,7 @@ loadKit(renderer, (e) => {
         store: twinStore,
         rig: twinRig,
         getDiagnostics: () => twinRig.getDiagnosticsSummary(),
+        workspace,
       },
       telemetry: {
         service: telemetryService,

@@ -1,0 +1,62 @@
+{
+  "description": "Phase 4 before/after performance comparison. Same browser tab, same session, desktop Chromium (Cursor browser) with focus emulation, 1280x720 CSS px, deviceScaleFactor 1, ?adaptive=0&stats (fixed quality profile, no adaptive scaling). Baseline = Phase 3 RC1 code (git archive of checkpoint/phase4-start) served by Vite dev on :5175; Phase 4 = working tree served by Vite dev on :5174. Harness: docs/perf/phase4-perf-harness.js (1.2 s settle + 2 s rAF sampling per point). The display is vsync-capped at 60 Hz, so FPS shows headroom only indirectly through frame-time p95/worst. Heap figures are usedJSHeapSize without forced GC and fluctuate with GC timing; see leakTest for forced-GC heap.",
+  "capturedAt": "2026-12-07",
+  "environment": {
+    "viewport": "1280x720 @1x",
+    "url": "?adaptive=0&stats",
+    "renderer": "WebGL2 (desktop), three 0.187",
+    "hardwareNote": "Desktop browser only. Physical Meta Quest measurements: PENDING OWNER HARDWARE VALIDATION."
+  },
+  "baselinePhase3": [
+    { "name": "entrance",        "fps": 60, "mainCalls": 143, "mainTrisK": 494.4, "avgCalls": 191, "geoms": 154, "tex": 55, "heapMB": 125.8 },
+    { "name": "overview",        "fps": 60, "mainCalls": 166, "mainTrisK": 596.8, "avgCalls": 226, "geoms": 183, "tex": 55 },
+    { "name": "p101_assembled",  "fps": 60, "mainCalls": 112, "mainTrisK": 470.0, "avgCalls": 160, "geoms": 183, "tex": 55 },
+    { "name": "p101_close",      "fps": 60, "mainCalls": 94,  "mainTrisK": 460.3, "avgCalls": 142, "geoms": 183, "tex": 55 },
+    { "name": "p101_internal",   "fps": 60, "mainCalls": 118, "mainTrisK": 472.9, "avgCalls": 166, "geoms": 201, "tex": 55 },
+    { "name": "p101_exploded",   "fps": 60, "mainCalls": 137, "mainTrisK": 469.7, "avgCalls": 193, "geoms": 204, "tex": 56 },
+    { "name": "sensors_on",      "fps": 60, "mainCalls": 114, "mainTrisK": 461.2, "avgCalls": 162, "geoms": 215, "tex": 61 },
+    { "name": "workspace_open",  "fps": 60, "mainCalls": 114, "mainTrisK": 461.2, "avgCalls": 162, "geoms": 215, "tex": 61 }
+  ],
+  "baselineHeapRangeMB": [123, 135],
+  "phase4": [
+    { "name": "entrance",        "fps": 60, "avgMs": 16.67, "p95Ms": 17.6, "worstMs": 17.7, "mainCalls": 143, "mainTrisK": 494.4, "avgCalls": 191, "geoms": 154, "tex": 55, "heapMB": 203.7 },
+    { "name": "overview",        "fps": 60, "avgMs": 16.66, "p95Ms": 17.5, "worstMs": 17.7, "mainCalls": 166, "mainTrisK": 596.8, "avgCalls": 226, "geoms": 183, "tex": 55, "heapMB": 201.3 },
+    { "name": "p101_assembled",  "fps": 60, "avgMs": 16.66, "p95Ms": 17.6, "worstMs": 17.6, "mainCalls": 112, "mainTrisK": 470.0, "avgCalls": 160, "geoms": 183, "tex": 55, "heapMB": 196.7 },
+    { "name": "p101_close",      "fps": 60, "avgMs": 16.67, "p95Ms": 17.6, "worstMs": 17.6, "mainCalls": 94,  "mainTrisK": 460.3, "avgCalls": 142, "geoms": 183, "tex": 55, "heapMB": 179.8 },
+    { "name": "p101_internal",   "fps": 60, "avgMs": 16.67, "p95Ms": 17.6, "worstMs": 17.6, "mainCalls": 118, "mainTrisK": 472.9, "avgCalls": 166, "geoms": 201, "tex": 55, "heapMB": 107.7 },
+    { "name": "p101_exploded",   "fps": 60, "avgMs": 16.66, "p95Ms": 17.5, "worstMs": 17.7, "mainCalls": 137, "mainTrisK": 469.7, "avgCalls": 193, "geoms": 204, "tex": 56, "heapMB": 106.2 },
+    { "name": "sensors_on",      "fps": 60, "avgMs": 16.66, "p95Ms": 17.6, "worstMs": 17.7, "mainCalls": 114, "mainTrisK": 461.2, "avgCalls": 162, "geoms": 215, "tex": 61, "heapMB": 105.5 },
+    { "name": "workspace_open",  "fps": 60, "avgMs": 16.67, "p95Ms": 17.6, "worstMs": 17.7, "mainCalls": 114, "mainTrisK": 461.2, "avgCalls": 162, "geoms": 215, "tex": 61, "heapMB": 104.2 },
+    { "name": "chart_active_5x", "fps": 60, "avgMs": 16.66, "p95Ms": 17.6, "worstMs": 17.6, "mainCalls": 114, "mainTrisK": 461.2, "avgCalls": 162, "geoms": 215, "tex": 61, "heapMB": 103.9 },
+    { "name": "scenario_E",      "fps": 60, "avgMs": 16.67, "p95Ms": 17.6, "worstMs": 17.7, "mainCalls": 114, "mainTrisK": 461.2, "avgCalls": 162, "geoms": 215, "tex": 61, "heapMB": 115.0 }
+  ],
+  "telemetryCost": {
+    "providerDriverIntervalMs": 250,
+    "sensorSamplingIntervalsSimMs": { "TT-101A-BDE": 5000, "VT-101A-BDE": 2000, "PT-101A-SUC": 2000, "PT-101A-DIS": 2000, "FT-101A-DIS": 2000 },
+    "serviceRecomputeMsTypical": [0.0, 0.2],
+    "freshnessEvaluationIntervalMs": 1000,
+    "desktopDashboardMinRefreshMs": 250,
+    "markerBadgeMinRefreshMs": 500,
+    "vrPanelMinRefreshMs": 500,
+    "markerBadgeRedrawsObserved": "15 redraws in 10 s with markers visible at 60 fps (change-driven, not per frame)",
+    "vrPanelRedrawsWhenNotPresenting": 0
+  },
+  "loadTimeMs": {
+    "method": "performance.now() from navigation until rig ready and >5 frames rendered; Vite dev server, warm HTTP cache",
+    "phase3": [2567, 2646],
+    "phase4": [3964, 2453],
+    "note": "First Phase 4 sample included Vite re-transforming modules after a reload; warm samples are equivalent."
+  },
+  "leakTest": {
+    "harness": "docs/perf/phase4-leak-harness.js",
+    "wallSeconds": 92.4,
+    "simulatedSpan": "06:00:37 -> 06:05:00 SIM across 101 scenario runs (each switch restarts the run at minute 60)",
+    "cycles": 100,
+    "activities": ["scenario switch A-E", "5x speed", "workspace open/close", "Equipment/Telemetry tab toggle", "chart window cycle 5/15/30/60", "sensor selection cycle", "VR panel page toggle + forced redraw", "pause/play every 10 cycles", "then 60 s continuous Scenario C at 5x with chart open"],
+    "heapAfterForcedGCMB": { "before": 82.2, "after": 79.0 },
+    "before": { "geoms": 215, "tex": 61, "serviceListeners": 4, "providerSubscribers": 1, "clockListeners": 2, "driverActive": true, "freshnessTimer": true, "historyMax": 120, "historyCapacity": 121, "seriesCache": 1 },
+    "after":  { "geoms": 216, "tex": 62, "serviceListeners": 4, "providerSubscribers": 1, "clockListeners": 2, "driverActive": true, "freshnessTimer": true, "historyMax": 120, "historyCapacity": 121, "seriesCache": 1 },
+    "followUp": "A further 90 cycles including reset() held geometries/textures at 216/62: the +1/+1 is a one-time first-use allocation during the first cycles (individual resource not identified), not growth.",
+    "consoleErrors": "None from application code. Only Vite dev-server HMR WebSocket connection errors in the automation tab (dev-only, environment-specific)."
+  }
+}
