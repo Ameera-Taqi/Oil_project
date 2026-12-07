@@ -274,7 +274,7 @@ export class SpatialMarkers {
 
     ctx.fillStyle = '#94a3b8';
     ctx.font = '21px system-ui, sans-serif';
-    ctx.fillText(node.sensor.phaseStatusNote, 18, 120);
+    ctx.fillText('Simulated telemetry', 18, 120);
 
     node.badgeTexture.needsUpdate = true;
   }

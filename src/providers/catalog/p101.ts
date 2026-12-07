@@ -350,11 +350,12 @@ export const P101_SENSORS: ReadonlyArray<SensorDefinition> = [
     componentId: 'P-101:bearing_housing',
     type: 'temperature',
     typeLabel: 'Bearing Temperature',
+    shortLabel: 'TEMP',
     label: 'DE Bearing Housing Temperature',
     unit: '°C',
+    displayDecimals: 1,
     measurementPurpose:
-      'Monitors thermal state of the inboard (pump-end) radial bearing outer ring boss to detect lubrication degradation, excessive friction, or bearing distress.',
-    phaseStatusNote: 'Telemetry available in Phase 4',
+      'Drive-end bearing housing temperature at the inboard (pump-end) radial bearing outer-ring boss, used to review the thermal level and its trend before planning an inspection.',
     isIllustrativePlacement: true,
     location: {
       anchorId: 'SNS_temp_bearing_de',
@@ -370,11 +371,12 @@ export const P101_SENSORS: ReadonlyArray<SensorDefinition> = [
     componentId: 'P-101:bearing_housing',
     type: 'vibration',
     typeLabel: 'Radial Vibration',
+    shortLabel: 'VIB',
     label: 'DE Bearing Radial Vibration',
     unit: 'mm/s RMS',
+    displayDecimals: 2,
     measurementPurpose:
-      'Measures overall radial vibration velocity on the drive-end bearing zone to surface rotor imbalance, shaft misalignment, mechanical looseness, or bearing defects.',
-    phaseStatusNote: 'Telemetry available in Phase 4',
+      'Overall vibration velocity measurement (RMS) at the drive-end bearing housing, used to review the vibration level and its trend before planning an inspection.',
     isIllustrativePlacement: true,
     location: {
       anchorId: 'SNS_vib_bearing_de',
@@ -390,11 +392,12 @@ export const P101_SENSORS: ReadonlyArray<SensorDefinition> = [
     componentId: 'P-101:suction_spool',
     type: 'suction_pressure',
     typeLabel: 'Suction Pressure',
+    shortLabel: 'P-SUC',
     label: 'Pump Suction Nozzle Pressure',
     unit: 'bar(g)',
+    displayDecimals: 2,
     measurementPurpose:
       'Monitors static inlet pressure upstream of the impeller eye to verify available suction head (NPSHa) and detect upstream strainer/valve restriction.',
-    phaseStatusNote: 'Telemetry available in Phase 4',
     isIllustrativePlacement: true,
     location: {
       anchorId: 'SNS_pressure_suction',
@@ -410,11 +413,12 @@ export const P101_SENSORS: ReadonlyArray<SensorDefinition> = [
     componentId: 'P-101:discharge_spool',
     type: 'discharge_pressure',
     typeLabel: 'Discharge Pressure',
+    shortLabel: 'P-DIS',
     label: 'Pump Discharge Nozzle Pressure',
     unit: 'bar(g)',
+    displayDecimals: 2,
     measurementPurpose:
       'Measures pump outlet static pressure upstream of the discharge isolation valve to evaluate differential head across the pump.',
-    phaseStatusNote: 'Telemetry available in Phase 4',
     isIllustrativePlacement: true,
     location: {
       anchorId: 'SNS_pressure_discharge',
@@ -430,11 +434,12 @@ export const P101_SENSORS: ReadonlyArray<SensorDefinition> = [
     componentId: 'P-101:discharge_spool',
     type: 'flow_rate',
     typeLabel: 'Volumetric Flow Rate',
+    shortLabel: 'FLOW',
     label: 'Discharge Line Flow Meter',
     unit: 'm³/h',
+    displayDecimals: 1,
     measurementPurpose:
       'Tracks volumetric crude transfer throughput on the downstream discharge meter section to correlate hydraulic operating point against pump head.',
-    phaseStatusNote: 'Telemetry available in Phase 4',
     isIllustrativePlacement: true,
     location: {
       anchorId: 'SNS_flow_discharge',

@@ -367,7 +367,7 @@ export class VrSpatialPanel {
       ctx.fillStyle = '#7dd3fc';
       ctx.font = 'bold 25px system-ui, sans-serif';
       ctx.fillText(
-        `${sensor.phaseStatusNote}  ·  Illustrative prototype sensor placement (no live readings)`,
+        'Simulated telemetry  ·  Illustrative prototype sensor placement',
         72,
         625
       );

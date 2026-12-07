@@ -1,0 +1,22 @@
+{
+  "description": "Phase 3 baseline (checkpoint/phase4-start = 0b3364b) measured before any Phase 4 change",
+  "conditions": {
+    "url": "http://127.0.0.1:5174/?adaptive=0&stats (Vite dev server)",
+    "viewport": "1280x720 Chromium (Cursor browser tab)",
+    "qualityProfile": "desktop, adaptive quality disabled",
+    "flaringMonth": 0,
+    "sampling": "requestAnimationFrame frame deltas over 2 s after 1.2 s settle; draw calls via ecoOil.measurePasses()",
+    "coldLoad": "ready in 11.7 s (dev server, first load after restart)"
+  },
+  "results": {
+    "entrance":        { "fps": 60, "avgMs": 16.67, "p95Ms": 17.4, "worstMs": 17.7, "mainCalls": 116, "mainTrisK": 473.4, "avgCalls": 164, "geoms": 215, "tex": 61 },
+    "overview":        { "fps": 60, "avgMs": 16.67, "p95Ms": 17.6, "worstMs": 17.8, "mainCalls": 166, "mainTrisK": 596.8, "avgCalls": 226, "geoms": 183, "tex": 55, "heapMB": 77.1 },
+    "p101_assembled":  { "fps": 60, "avgMs": 16.66, "p95Ms": 17.0, "worstMs": 17.7, "mainCalls": 90,  "mainTrisK": 442.4, "avgCalls": 138, "geoms": 183, "tex": 55, "heapMB": 77.4 },
+    "p101_close":      { "fps": 60, "avgMs": 16.67, "p95Ms": 17.5, "worstMs": 17.7, "mainCalls": 75,  "mainTrisK": 421.4, "avgCalls": 123, "geoms": 183, "tex": 55, "heapMB": 77.2 },
+    "p101_internal":   { "fps": 60, "avgMs": 16.67, "p95Ms": 17.5, "worstMs": 17.7, "mainCalls": 99,  "mainTrisK": 434.0, "avgCalls": 147, "geoms": 201, "tex": 55, "heapMB": 81.7 },
+    "p101_exploded":   { "fps": 60, "avgMs": 16.67, "p95Ms": 17.3, "worstMs": 17.6, "mainCalls": 124, "mainTrisK": 453.9, "avgCalls": 180, "geoms": 204, "tex": 56, "heapMB": 82.2 },
+    "sensors_on":      { "fps": 60, "avgMs": 16.67, "p95Ms": 17.4, "worstMs": 17.7, "mainCalls": 95,  "mainTrisK": 422.3, "avgCalls": 143, "geoms": 215, "tex": 61, "heapMB": 81.7 },
+    "workspace_open":  { "fps": 60, "avgMs": 16.67, "p95Ms": 17.3, "worstMs": 17.7, "mainCalls": 95,  "mainTrisK": 422.3, "avgCalls": 143, "geoms": 215, "tex": 61, "heapMB": 82.1 }
+  },
+  "notApplicableInPhase3": ["historical chart active", "Scenario E unavailable-data state"]
+}

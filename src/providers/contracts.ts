@@ -1,15 +1,26 @@
 /**
  * Replaceable data-provider contracts separating EcoOil's Digital Twin domain
- * from underlying catalog, telemetry, and CMMS/EAM sources.
+ * from underlying catalog, telemetry, reference-range and CMMS/EAM sources.
  *
- * Phase 3 implements the static Digital Twin Asset Catalog provider only.
- * Future providers (Simulation telemetry in Phase 4; read-only MQTT, OPC UA,
- * SCADA, Historian, CMMS, and EAM adapters in future phases) implement these
- * read-only interfaces without requiring changes to 3D scene or UI modules.
+ * Phase 3: static asset catalog provider.
+ * Phase 4: read-only telemetry stream port (implemented by the deterministic simulation provider),
+ *          a separate simulation-control port, and a reference-range provider.
+ * Future read-only adapters (MQTT, OPC UA, SCADA gateway, historian, REST, recorded replay)
+ * implement ITelemetryStreamPort only. They are never required to implement simulation control.
  */
 
 import type { Asset, AssetComponent, Oilfield } from '../domain/twin';
-import type { DataProviderKind, SensorDefinition } from '../domain/telemetry';
+import type {
+  DataProviderKind,
+  OperatingRange,
+  RawTelemetryReading,
+  SensorDefinition,
+  SensorSample,
+  SimulationClockState,
+  SimulationScenario,
+  SimulationSpeed,
+  TelemetryProviderCapabilities,
+} from '../domain/telemetry';
 
 export interface ReadOnlyProviderMetadata {
   readonly providerId: string;
@@ -30,15 +41,65 @@ export interface IAssetCatalogProvider {
   getSensorById(sensorId: string): SensorDefinition | null;
 }
 
+export type ProviderConnectionStatus = 'initializing' | 'online' | 'offline' | 'error' | 'disposed';
+
+export interface ProviderConnectionState {
+  readonly status: ProviderConnectionStatus;
+  readonly message: string | null;
+}
+
 /**
- * Reserved read-only contract for Phase 4+ telemetry providers (Simulation,
- * Industrial IoT, MQTT, OPC UA, SCADA, Industrial Historian).
- * Declared here to guarantee forward-compatible provider injection; not active in Phase 3.
+ * Events delivered to telemetry subscribers.
+ * - 'readings': new raw readings (any order, any sensor of the subscribed asset).
+ * - 'history_invalidated': previously delivered history is no longer valid (reconnect with backfill,
+ *   or a simulation run restart). Consumers should discard cached history and re-query.
  */
-export interface ITelemetryStreamPort<TReading = unknown> {
+export type TelemetryStreamEvent =
+  | { readonly kind: 'readings'; readonly readings: ReadonlyArray<RawTelemetryReading> }
+  | { readonly kind: 'history_invalidated'; readonly reason: string };
+
+/** Read-only telemetry contract shared by simulation and future industrial providers. */
+export interface ITelemetryStreamPort {
   readonly metadata: ReadOnlyProviderMetadata;
+  readonly capabilities: TelemetryProviderCapabilities;
+  initialize(): Promise<void>;
+  dispose(): void;
+  getConnectionState(): ProviderConnectionState;
+  /**
+   * Reference time (epoch ms) against which reading freshness must be evaluated.
+   * Real providers return wall-clock time; the simulation returns simulated time.
+   */
+  now(): number;
   getSensorDefinitions(assetId: string): ReadonlyArray<SensorDefinition>;
-  subscribeAssetReadings?(assetId: string, onBatch: (readings: ReadonlyArray<TReading>) => void): () => void;
+  getLatestReadings(assetId: string): ReadonlyArray<RawTelemetryReading>;
+  /** Samples actually received in [fromMs, toMs]. Periods without data return no samples. */
+  getHistory(sensorId: string, fromMs: number, toMs: number): ReadonlyArray<SensorSample>;
+  subscribe(assetId: string, onEvent: (event: TelemetryStreamEvent) => void): () => void;
+}
+
+export type SimulationScenarioSummary = Pick<
+  SimulationScenario,
+  'id' | 'code' | 'name' | 'description' | 'isIllustrative'
+>;
+
+/** Demonstration-only controls. Modifies simulated telemetry; has no path to physical equipment. */
+export interface ISimulationControlPort {
+  getClockState(): SimulationClockState;
+  listScenarios(): ReadonlyArray<SimulationScenarioSummary>;
+  getScenario(): SimulationScenarioSummary;
+  selectScenario(scenarioId: string): boolean;
+  play(): void;
+  pause(): void;
+  /** Restart the current scenario from its start state with identical readings. */
+  reset(): void;
+  setSpeed(speed: SimulationSpeed): void;
+  subscribeClock(listener: (state: SimulationClockState) => void): () => void;
+}
+
+/** Display reference ranges, supplied separately from telemetry so approved limits can replace them. */
+export interface IOperatingRangeProvider {
+  readonly metadata: ReadOnlyProviderMetadata;
+  getRange(sensorId: string): OperatingRange | null;
 }
 
 /**

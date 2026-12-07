@@ -409,7 +409,7 @@ export function createInspectionWorkspace(
         <div class="eo-insp-detail-p"><b>Associated Component:</b> ${hostComp ? `${hostComp.name} (<code>${hostComp.id}</code>)` : selectedSensor.componentId}</div>
         <div class="eo-insp-detail-p"><b>Mounting:</b> ${selectedSensor.location.mountingDescription}</div>
         <div class="eo-insp-detail-p"><b>Measurement Purpose:</b> ${selectedSensor.measurementPurpose}</div>
-        <div class="eo-insp-phase4">${selectedSensor.phaseStatusNote} · Illustrative sensor location only</div>
+        <div class="eo-insp-phase4">Simulated telemetry · Illustrative sensor location only</div>
       `;
       return;
     }

@@ -47,7 +47,10 @@ describe('Phase 3.1 — Digital Twin Domain & Catalog Integrity', () => {
 
     for (const sensor of P101_SENSORS) {
       expect(sensor.assetId).toBe('P-101');
-      expect(sensor.phaseStatusNote).toBe('Telemetry available in Phase 4');
+      expect(sensor.isIllustrativePlacement).toBe(true);
+      expect(sensor.shortLabel.length).toBeGreaterThan(0);
+      expect(Number.isInteger(sensor.displayDecimals)).toBe(true);
+      expect(sensor).not.toHaveProperty('phaseStatusNote');
       const comp = catalog.getComponentById(sensor.componentId);
       expect(comp).not.toBeNull();
       expect(comp?.sensorIds).toContain(sensor.id);
