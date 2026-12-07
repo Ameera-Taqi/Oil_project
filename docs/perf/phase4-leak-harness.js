@@ -1,4 +1,3 @@
-/* global window, performance */
 // Phase 4 long-running leak test. Cycles every telemetry interaction repeatedly at 5× speed and
 // compares resources before/after. Run after HeapProfiler.collectGarbage for heap figures.
 (async () => {

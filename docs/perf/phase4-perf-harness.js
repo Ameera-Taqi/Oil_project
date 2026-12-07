@@ -1,4 +1,3 @@
-/* global window, performance, requestAnimationFrame */
 // Phase 4 desktop performance harness. Evaluated in the page (CDP Runtime.evaluate) against both the
 // Phase 3 checkpoint (phase4-start) and the Phase 4 build, in the same browser session and viewport.
 // Points 9 and 10 only exist when window.ecoOil.telemetry is present.

@@ -51,9 +51,9 @@ const CSS = `
 }
 .eo-tel-clock b { font: 700 13px/1.1 ui-monospace, Menlo, monospace; color: #f8fafc; }
 .eo-tel-clock .muted { color: #94a3b8; }
-.eo-tel-cards { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+.eo-tel-cards { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; }
 .eo-tel-card {
-  appearance: none; text-align: left; cursor: pointer; color: #e2e8f0;
+  appearance: none; text-align: left; cursor: pointer; color: #e2e8f0; min-width: 0;
   background: rgba(15, 23, 36, 0.8); border: 1px solid rgba(148,163,184,0.18); border-radius: 8px;
   padding: 7px 8px; display: flex; flex-direction: column; gap: 2px; font: 11px/1.3 system-ui, sans-serif;
   border-left-width: 3px;
@@ -67,7 +67,7 @@ const CSS = `
 .eo-tel-card .unit { font-size: 10.5px; color: #94a3b8; margin-left: 3px; }
 .eo-tel-card .state { font: 700 9.5px/1 ui-monospace, Menlo, monospace; padding: 2px 5px; border-radius: 4px; border: 1px solid; white-space: nowrap; }
 .eo-tel-card .state.dashed { border-style: dashed; }
-.eo-tel-card .detail { color: #94a3b8; font-size: 10.5px; min-height: 2.6em; }
+.eo-tel-card .detail { color: #94a3b8; font-size: 10.5px; min-height: 2.6em; overflow-wrap: anywhere; }
 .eo-tel-card .trend { color: #cbd5e1; font-size: 10.5px; }
 .eo-tel-card.na .val { color: #8a96a3; }
 .eo-tel-chartcard { background: rgba(17, 27, 40, 0.86); border: 1px solid rgba(148,163,184,0.18); border-radius: 8px; padding: 8px 9px; }
@@ -116,7 +116,7 @@ export function createTelemetryDashboard(o: TelemetryDashboardOptions): Telemetr
       <div class="eo-insp-sec-hdr"><span data-slot="chart-title"></span><span class="eo-tel-windows" data-slot="windows"></span></div>
       <canvas data-slot="chart" aria-label="Sensor history chart"></canvas>
       <dl class="eo-tel-stats" data-slot="stats"></dl>
-      <div class="eo-tel-legend">Line: simulated measurement · Shaded: no data / disconnected (never bridged) · Band: illustrative reference range, not an engineering limit. Trend statistics use the last 15 min of valid samples.</div>
+      <div class="eo-tel-legend">Line: simulated measurement · Shaded: no data / disconnected (never bridged) · Band: illustrative reference range, not an engineering limit. Min / max / mean / rate use the last 15 min of valid 30 s history samples; the current reading may be newer.</div>
     </div>
     ${
       control
@@ -324,7 +324,7 @@ export function createTelemetryDashboard(o: TelemetryDashboardOptions): Telemetr
         ['Max (15 min)', formatValue(t?.max, dec)],
         ['Mean (15 min)', formatValue(t?.mean, dec)],
         ['Rate', formatRate(t?.ratePerMinute ?? null, sensor.unit, dec)],
-        ['Last valid', t?.lastValidSampleTimeMs ? formatClock(t.lastValidSampleTimeMs) : snap?.lastValid ? formatClock(snap.lastValid.sourceTimestampMs) : '—'],
+        ['Last valid', snap?.lastValid ? formatClock(snap.lastValid.sourceTimestampMs) : '—'],
       ];
       const html = stats.map(([k, v]) => `<div><dt>${k}</dt><dd>${v}</dd></div>`).join('');
       const trendLine = t?.direction === 'unknown' && t.reason ? `<div style="grid-column: span 3"><dt>Trend</dt><dd>Unknown — ${t.reason}</dd></div>` : '';
