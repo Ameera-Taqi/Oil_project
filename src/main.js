@@ -20,6 +20,13 @@ import { createDiagnostics } from './diagnostics.js';
 import { createLoadingStatus } from './loadingStatus.js';
 import { createOverlay } from './ui/overlay.js';
 import { createDesktopWalk } from './core/desktopWalk.js';
+import { createStaticAssetCatalogProvider } from './providers/catalog/p101.ts';
+import { createTwinStore } from './services/twinStore.ts';
+import { InteractiveAssetRig } from './interaction/interactiveAssetRig.ts';
+import { SpatialMarkers } from './interaction/spatialMarkers.ts';
+import { VrSpatialPanel } from './interaction/vrSpatialPanel.ts';
+import { PointerAndXrPicker } from './interaction/pointerAndXrPicker.ts';
+import { createInspectionWorkspace } from './ui/inspectionWorkspace.ts';
 
 const params = new URLSearchParams(location.search);
 const profile = pickProfile();
@@ -44,10 +51,11 @@ const scene = new THREE.Scene();
 scene.fog = new THREE.Fog(0xd3c3aa, 150, 1450);
 
 const groundAt = (x, z) => heightAt(x, z);
-// desktop framing is a little longer than a phone-style 70° (less empty foreground); VR uses the headset's own FOV
 const camera = new THREE.PerspectiveCamera(DESKTOP_START.fov, window.innerWidth / window.innerHeight, 0.05, 2500);
-// Named viewpoints (heights are above local ground): ?view=<name>, window.ecoOil.setView(name) and the acceptance screenshots.
-const view = params.get('view');
+
+// Named viewpoints (heights are above local ground): ?view=<name>, ?asset=P-101, window.ecoOil.setView(name)
+const requestedAsset = params.get('asset')?.toUpperCase() ?? null;
+const view = params.get('view') ?? (requestedAsset === 'P-101' ? 'p101' : null);
 const VIEWS = {
   default: DESKTOP_START,
   spawn: { pos: [SPAWN.x, 1.65, SPAWN.z], target: [SPAWN_LOOK_AT.x, 1.65, SPAWN_LOOK_AT.z] },
@@ -60,6 +68,11 @@ const VIEWS = {
   tanks: { pos: [53, 3.2, -82], target: [30, 5, -121] },
   overview: { pos: [150, 95, 95], target: [30, 0, -80] },
   gc: { pos: [92, 14, -52], target: [45, 2, -105] },
+  gc_p101: { pos: [78.5, 6.2, -81.5], target: [63.5, 1.2, -95.0] },
+  p101_skid: { pos: [68.8, 3.0, -89.4], target: [63.8, 0.95, -95.0] },
+  p101: { pos: [67.2, 2.0, -90.8], target: [63.7, 0.85, -94.5] },
+  p101_close: { pos: [65.1, 1.45, -92.3], target: [63.8, 0.78, -94.3] },
+  p101_exploded: { pos: [64.0, 2.45, -84.2], target: [64.0, 1.15, -90.2] },
   flare: { pos: [-20, 5, -138], target: [-62, 19, -178] },
 };
 const startView = VIEWS[view] ?? VIEWS.default;
@@ -78,7 +91,7 @@ scene.add(rig);
 const orbit = new OrbitControls(camera, renderer.domElement);
 orbit.target.copy(viewTarget(startView));
 orbit.maxPolarAngle = Math.PI * 0.495;
-orbit.minDistance = 1;
+orbit.minDistance = 0.75;
 orbit.maxDistance = 420;
 orbit.enableDamping = true;
 orbit.update();
@@ -87,6 +100,10 @@ orbit.update();
 const diagnostics = createDiagnostics(renderer, { visible: params.has('stats') || params.has('dev') });
 diagnostics.info.framebufferScale = FRAMEBUFFER_SCALE;
 diagnostics.info.extra.profile = `${profile.name} (${DEVICE})`;
+
+// ------------------------------------------------------------------ Digital Twin domain & store (Phase 3)
+const catalog = createStaticAssetCatalogProvider();
+const twinStore = createTwinStore(catalog);
 
 // ------------------------------------------------------------------ lighting & environment
 createSky(renderer, scene, SUN_DIRECTION, { cloudCoverage: 0 });
@@ -105,11 +122,38 @@ const shrubs = vegetation.group.getObjectByName('Shrubs');
 const detailMeshes = [];
 const quality = createAdaptiveQuality({ renderer, profile, sun, shrubs, detail: detailMeshes });
 
-// ------------------------------------------------------------------ oilfield (Blender kit, batched + instanced)
+// ------------------------------------------------------------------ controllers (ray + wrist diagnostics)
+const modelFactory = new XRControllerModelFactory();
+const xrControllers = [];
+for (let i = 0; i < 2; i++) {
+  const controller = renderer.xr.getController(i);
+  const rayLine = new THREE.Line(
+    new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(), new THREE.Vector3(0, 0, -1)]),
+    new THREE.LineBasicMaterial({ color: 0xffffff })
+  );
+  rayLine.scale.z = 3.2;
+  controller.add(rayLine);
+  rig.add(controller);
+  xrControllers.push({ controller, rayLine });
+
+  const grip = renderer.xr.getControllerGrip(i);
+  grip.add(modelFactory.createControllerModel(grip));
+  rig.add(grip);
+  grip.addEventListener('connected', (e) => {
+    if (e.data.handedness === 'left') diagnostics.attachTo(grip);
+  });
+}
+
+// ------------------------------------------------------------------ oilfield + P-101 Digital Twin rig
 let oilfield = null;
 let flare = null;
 let walk = createWalkBlockers([]);
 let ambience = null;
+let twinRig = null;
+let spatialMarkers = null;
+let vrSpatialPanel = null;
+let twinPicker = null;
+
 const timer = new THREE.Timer();
 timer.connect(document);
 const t0 = performance.now();
@@ -120,24 +164,100 @@ const statusPos = SPAWN.clone().addScaledVector(spawnForward, 3.5);
 statusPos.y = groundAt(statusPos.x, statusPos.z) + 1.7;
 const loading = createLoadingStatus(scene, { position: statusPos, lookAt: new THREE.Vector3(SPAWN.x, statusPos.y, SPAWN.z) });
 
+const P101_WALK_STAND = { x: 64.2, z: -91.4 };
+const P101_LOOK_TARGET = { x: 64.0, z: -94.3 };
+
 loadKit(renderer, (e) => {
   loading.progress(e.loaded, e.lengthComputable ? e.total : 0);
   diagnostics.info.extra.status = `loading oilfield kit… ${(e.loaded / 1048576).toFixed(1)} MB`;
 })
-  .then((kit) => {
+  .then(async (kit) => {
     loading.building();
     oilfield = buildOilfield(kit, { renderer, lodDistance: profile.pumpjackLod });
     scene.add(oilfield.group);
+
+    // Mount interactive P-101 Digital Twin onto PS-101 Duty Pump A bay
+    const p101Pos = new THREE.Vector3(
+      oilfield.p101Placement.x,
+      oilfield.p101Placement.y,
+      oilfield.p101Placement.z
+    );
+    const replicaGroundY = groundAt(p101Pos.x - 0.2, p101Pos.z + 4.1);
+    twinRig = new InteractiveAssetRig({
+      renderer,
+      scene,
+      catalog,
+      store: twinStore,
+      kitMaterials: kit.materials,
+      worldPosition: p101Pos,
+      worldYaw: oilfield.p101Placement.yaw,
+      replicaGroundY,
+      onShadowInvalidate: () => sun.invalidate(),
+    });
+    await twinRig.initExterior();
+
+    spatialMarkers = new SpatialMarkers({
+      scene,
+      catalog,
+      store: twinStore,
+      rig: twinRig,
+      p101WorldPos: p101Pos,
+    });
+
+    vrSpatialPanel = new VrSpatialPanel({
+      scene,
+      renderer,
+      catalog,
+      store: twinStore,
+      defaultPosition: new THREE.Vector3(p101Pos.x - 2.3, p101Pos.y + 1.48, p101Pos.z + 2.2),
+      defaultLookAt: new THREE.Vector3(P101_WALK_STAND.x, p101Pos.y + 1.48, P101_WALK_STAND.z),
+      onGoToP101: () => goToP101({ openWorkspace: true }),
+      groundAt,
+    });
+
+    twinPicker = new PointerAndXrPicker({
+      renderer,
+      camera,
+      domElement: renderer.domElement,
+      store: twinStore,
+      rig: twinRig,
+      markers: spatialMarkers,
+      vrPanel: vrSpatialPanel,
+      controllers: xrControllers,
+      onFocusP101: () => goToP101({ openWorkspace: true }),
+      stationPanelMesh: panel,
+      onCycleStationMonth: (delta) => setMonth(current + delta),
+    });
+
     sun.invalidate();
     detailMeshes.push(...oilfield.detail);
     const sy = station.rotation.y;
     walk = createWalkBlockers([...oilfield.blockers, {
       cx: station.position.x, cz: station.position.z, c: Math.cos(sy), s: Math.sin(sy), x0: -1.75, x1: 1.95, z0: -0.2, z1: 0.2,
     }]);
-    // the arrival point must be clear of every blocker (checked with a standing-person radius)
+    // Verify both the main VR spawn and the P-101 operator aisle destination are clear of every walk blocker
     for (const [dx, dz] of [[0, 0], [0.6, 0], [-0.6, 0], [0, 0.6], [0, -0.6]]) {
       if (walk.resolve(SPAWN.x + dx, SPAWN.z + dz)) console.warn('VR spawn overlaps a walk blocker', SPAWN, dx, dz);
+      if (walk.resolve(P101_WALK_STAND.x + dx, P101_WALK_STAND.z + dz)) {
+        console.warn('P-101 relocation destination overlaps a walk blocker', P101_WALK_STAND, dx, dz);
+      }
     }
+
+    // Apply deep-link parameters (?asset=P-101, ?mode=..., ?sensors=1)
+    if (requestedAsset === 'P-101') {
+      twinStore.selectAsset('P-101');
+      const reqMode = params.get('mode');
+      if (reqMode === 'internal' || reqMode === 'cutaway' || reqMode === 'exploded') {
+        twinStore.setMode(reqMode);
+        if (reqMode === 'exploded' && !params.has('view')) {
+          setView('p101_exploded', { animate: false });
+        }
+      }
+      if (params.get('sensors') === '1') {
+        twinStore.setShowSensorLocations(true);
+      }
+    }
+
     flare = createFlare(oilfield.flareTip);
     scene.add(flare.group);
     setMonth(current);
@@ -154,14 +274,18 @@ loadKit(renderer, (e) => {
     diagnostics.info.extra.site = `${oilfield.registry.length} equipment  ${s.batches} batches  ${s.pumpjacks.units} pumpjacks (${s.pumpjacks.drawCalls} inst. draws)`;
     diagnostics.info.extra.infra = `${(s.pipelines.metres / 1000).toFixed(2)} km pipe  ${s.pipelines.supports} supports  ${s.poles} poles  ${s.fenceMetres} m fence`;
     diagnostics.info.extra.lod = `pumpjack ${(s.pumpjacks.trianglesPerUnit / 1000).toFixed(1)}k / ${(s.pumpjacks.trianglesPerUnitLod / 1000).toFixed(1)}k tris (LOD1 > ${profile.pumpjackLod} m)`;
-    // Phase 3 hook: equipment metadata registry (placeholder status, no live data)
+
     window.ecoOil = {
-      registry: oilfield.registry, site: oilfield.site, scene, profile: profileScene, measurePasses,
-      /** Walk-collision probe: push-out vector for a head position, or null if walkable. */
+      registry: oilfield.registry,
+      site: oilfield.site,
+      scene,
+      profile: profileScene,
+      measurePasses,
       probeWalk: (x, z) => (walk.resolve(x, z) ? { ...walk.resolve(x, z) } : null),
       views: Object.keys(VIEWS),
       setView,
       resetView,
+      goToP101,
       toggleWalk,
       get walking() {
         return desktopWalk.active;
@@ -169,6 +293,12 @@ loadKit(renderer, (e) => {
       setMonth,
       get month() {
         return current;
+      },
+      twin: {
+        catalog,
+        store: twinStore,
+        rig: twinRig,
+        getDiagnostics: () => twinRig.getDiagnosticsSummary(),
       },
       diagnostics,
       camera,
@@ -182,7 +312,7 @@ loadKit(renderer, (e) => {
     loading.error(err.message || String(err));
   });
 
-// ------------------------------------------------------------------ info station: panel + monthly bar chart
+// ------------------------------------------------------------------ secondary site context: entrance flaring station
 const station = new THREE.Group();
 station.position.set(STATION_POSITION.x, groundAt(STATION_POSITION.x, STATION_POSITION.z), STATION_POSITION.z);
 station.lookAt(SPAWN.x, station.position.y, SPAWN.z);
@@ -209,7 +339,6 @@ const panel = new THREE.Mesh(
 panel.position.set(-0.9, 1.5, 0);
 station.add(panel);
 
-// one instanced draw for the twelve monthly bars (unit box scaled per month)
 const maxTotal = Math.max(...months.map((m) => m.total));
 const minTotal = Math.min(...months.map((m) => m.total));
 const bars = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1), new THREE.MeshStandardMaterial({ color: 0xffffff }), months.length);
@@ -262,14 +391,13 @@ function drawPanel() {
   ctx.font = 'bold 48px sans-serif';
   ctx.fillText(over ? 'ABOVE TARGET' : 'WITHIN TARGET', 50, 540);
   ctx.fillStyle = '#8899aa';
-  ctx.font = '30px sans-serif';
-  ctx.fillText('Fictional simulation data · Trigger = next month', 50, 600);
+  ctx.font = '28px sans-serif';
+  ctx.fillText('Secondary site context · Use Site Env bar or point & trigger here', 50, 600);
   panelTex.needsUpdate = true;
   layoutBars();
 }
 
-// ------------------------------------------------------------------ presentation overlay, desktop walk, view reset
-/** Keep a point inside the walkable disc. */
+// ------------------------------------------------------------------ navigation, locator & overlays
 function clampToWalk(x, z) {
   const dx = x - WALK_CENTER.x;
   const dz = z - WALK_CENTER.y;
@@ -306,7 +434,7 @@ function setView(name, { animate = false } = {}) {
 
 function updateViewTween(dt) {
   if (!viewTween) return;
-  viewTween.t = Math.min(1, viewTween.t + dt / 0.9);
+  viewTween.t = Math.min(1, viewTween.t + dt / 0.85);
   const e = viewTween.t * viewTween.t * (3 - 2 * viewTween.t);
   camera.position.lerpVectors(viewTween.p0, viewTween.p1, e);
   orbit.target.lerpVectors(viewTween.t0, viewTween.t1, e);
@@ -321,19 +449,48 @@ function toggleWalk() {
   overlay.setWalk(desktopWalk.active);
 }
 
-/** Put the VR rig back at the arrival point, keeping the user's real-world head offset and facing the gate. */
-function resetVR() {
+/** Room-scale-safe instant VR relocation (zero forced camera tween). */
+function relocateVRTo(destX, destZ, lookX, lookZ) {
   velocity.set(0, 0, 0);
   turnRate = 0;
   renderer.xr.getCamera().getWorldPosition(headWorld);
-  const headYaw = new THREE.Euler().setFromQuaternion(renderer.xr.getCamera().getWorldQuaternion(new THREE.Quaternion()), 'YXZ').y;
-  const turn = spawnYaw() - headYaw;
+  const headYaw = new THREE.Euler().setFromQuaternion(
+    renderer.xr.getCamera().getWorldQuaternion(new THREE.Quaternion()),
+    'YXZ'
+  ).y;
+  const desiredYaw = Math.atan2(-(lookX - destX), -(lookZ - destZ));
+  const turn = desiredYaw - headYaw;
   rig.position.sub(headWorld).applyAxisAngle(UP, turn).add(headWorld);
   rig.rotateY(turn);
   renderer.xr.getCamera().getWorldPosition(headWorld);
-  rig.position.x += SPAWN.x - headWorld.x;
-  rig.position.z += SPAWN.z - headWorld.z;
-  rig.position.y = groundAt(SPAWN.x, SPAWN.z);
+  rig.position.x += destX - headWorld.x;
+  rig.position.z += destZ - headWorld.z;
+  rig.position.y = groundAt(destX, destZ);
+}
+
+function resetVR() {
+  relocateVRTo(SPAWN.x, SPAWN.z, SPAWN_LOOK_AT.x, SPAWN_LOOK_AT.z);
+}
+
+function goToP101({ openWorkspace = true, mode } = {}) {
+  if (openWorkspace && !twinStore.getState().activeAssetId) {
+    twinStore.selectAsset('P-101');
+  } else if (openWorkspace && !twinStore.getState().workspaceOpen) {
+    twinStore.toggleWorkspace('P-101');
+  }
+  const activeMode = mode ?? twinStore.getState().mode;
+  if (renderer.xr.isPresenting) {
+    relocateVRTo(P101_WALK_STAND.x, P101_WALK_STAND.z, P101_LOOK_TARGET.x, P101_LOOK_TARGET.z);
+    vrSpatialPanel?.syncVisibility();
+  } else if (desktopWalk.active) {
+    desktopWalk.enable({
+      x: P101_WALK_STAND.x,
+      z: P101_WALK_STAND.z,
+      lookAt: new THREE.Vector3(P101_LOOK_TARGET.x, groundAt(P101_LOOK_TARGET.x, P101_LOOK_TARGET.z) + 1.0, P101_LOOK_TARGET.z),
+    });
+  } else {
+    setView(activeMode === 'exploded' ? 'p101_exploded' : 'p101', { animate: true });
+  }
 }
 
 function resetView() {
@@ -346,11 +503,43 @@ function resetView() {
   }
 }
 
+createInspectionWorkspace({
+  catalog,
+  store: twinStore,
+  onFocusEquipment: (mode) => goToP101({ openWorkspace: true, mode }),
+});
+
 const overlay = createOverlay({
   renderer,
   months,
   onPrevMonth: () => setMonth(current - 1),
   onNextMonth: () => setMonth(current + 1),
+  onLocateP101: () => goToP101({ openWorkspace: true }),
+  onToggleInspect: () => {
+    const nextOpen = !twinStore.getState().workspaceOpen;
+    twinStore.toggleWorkspace('P-101');
+    if (nextOpen && !renderer.xr.isPresenting) {
+      const dist = camera.position.distanceTo(new THREE.Vector3(64, camera.position.y, -94.3));
+      if (dist > 18) goToP101({ openWorkspace: true });
+    }
+    vrSpatialPanel?.syncVisibility();
+  },
+  onToggleExplode: () => {
+    if (twinStore.getState().mode === 'exploded') {
+      twinStore.setMode('assembled');
+      if (!renderer.xr.isPresenting && !desktopWalk.active) setView('p101', { animate: true });
+    } else {
+      if (!twinStore.getState().activeAssetId) twinStore.selectAsset('P-101');
+      twinStore.setMode('exploded');
+      if (!renderer.xr.isPresenting && !desktopWalk.active) setView('p101_exploded', { animate: true });
+    }
+    vrSpatialPanel?.syncVisibility();
+  },
+  onToggleSensors: () => {
+    if (!twinStore.getState().activeAssetId) twinStore.selectAsset('P-101');
+    twinStore.toggleSensorLocations();
+    vrSpatialPanel?.syncVisibility();
+  },
   onReset: resetView,
   onToggleWalk: toggleWalk,
   onToggleStats: () => {
@@ -360,51 +549,48 @@ const overlay = createOverlay({
   statsVisible: diagnostics.visible,
 });
 
+twinStore.subscribe((st) => {
+  overlay.syncTwinState(st);
+  diagnostics.info.extra.twin = `P-101 mode=${st.mode} explode=${Math.round(st.explodeFactor * 100)}% internals=${st.internalsLoadState}`;
+});
+
 function setMonth(i) {
   current = (i + months.length) % months.length;
   drawPanel();
   overlay.setMonth(current);
-  // the chart bars cast shadows
   sun.invalidate();
-  // flare FL-101 burns harder in months with more gas flared
   flare?.setSize(0.15 + 0.85 * ((months[current].total - minTotal) / (maxTotal - minTotal)));
 }
 setMonth(0);
 
 window.addEventListener('keydown', (e) => {
   if (e.target instanceof HTMLInputElement) return;
-  if (e.key === 'ArrowRight' || e.key === ' ') setMonth(current + 1);
+  if (e.key === 'ArrowRight') setMonth(current + 1);
   if (e.key === 'ArrowLeft') setMonth(current - 1);
+  if (e.key === 'p' || e.key === 'P') goToP101({ openWorkspace: true });
+  if (e.key === 'i' || e.key === 'I') twinStore.toggleWorkspace('P-101');
+  if (e.key === 'e' || e.key === 'E') {
+    if (twinStore.getState().mode === 'exploded') twinStore.setMode('assembled');
+    else {
+      twinStore.selectAsset('P-101');
+      twinStore.setMode('exploded');
+      if (!renderer.xr.isPresenting && !desktopWalk.active) setView('p101_exploded', { animate: true });
+    }
+  }
+  if (e.key === 's' || e.key === 'S') {
+    if (!desktopWalk.active) twinStore.toggleSensorLocations();
+  }
   if (e.key === 'r' || e.key === 'R') resetView();
   if (e.key === 'f' || e.key === 'F') toggleWalk();
   if (e.key === '`') {
     diagnostics.setVisible(!diagnostics.visible);
     overlay.setStats(diagnostics.visible);
   }
-  if (e.key === 'Escape' && desktopWalk.active) toggleWalk();
+  if (e.key === 'Escape') {
+    if (desktopWalk.active) toggleWalk();
+    else if (twinStore.getState().workspaceOpen) twinStore.closeInspection();
+  }
 });
-
-// ------------------------------------------------------------------ controllers
-const modelFactory = new XRControllerModelFactory();
-for (let i = 0; i < 2; i++) {
-  const controller = renderer.xr.getController(i);
-  controller.addEventListener('selectstart', () => setMonth(current + 1));
-  controller.addEventListener('squeezestart', () => setMonth(current - 1));
-  const ray = new THREE.Line(
-    new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(), new THREE.Vector3(0, 0, -1)]),
-    new THREE.LineBasicMaterial({ color: 0xffffff })
-  );
-  ray.scale.z = 3;
-  controller.add(ray);
-  rig.add(controller);
-
-  const grip = renderer.xr.getControllerGrip(i);
-  grip.add(modelFactory.createControllerModel(grip));
-  rig.add(grip);
-  grip.addEventListener('connected', (e) => {
-    if (e.data.handedness === 'left') diagnostics.attachTo(grip);
-  });
-}
 
 // ------------------------------------------------------------------ locomotion
 const MOVE_SPEED = 2.5; // m/s, comfortable walking pace
@@ -414,8 +600,6 @@ const SNAP_ANGLE = Math.PI / 6; // 30° per flick in snap-turn mode
 const SNAP_THRESHOLD = 0.7;
 const SMOOTHING = 8; // higher = snappier response
 const DEADZONE = 0.15;
-// Turning comfort option: smooth (default) or snap. ?turn=snap starts in snap mode;
-// clicking the right thumbstick toggles it in the headset.
 let snapTurn = params.get('turn') === 'snap';
 let snapArmed = true;
 let lastRightStickClick = false;
@@ -432,7 +616,6 @@ function spawnYaw() {
   return Math.atan2(-(SPAWN_LOOK_AT.x - SPAWN.x), -(SPAWN_LOOK_AT.z - SPAWN.z));
 }
 
-// In VR the headset pose replaces the camera's local position, so place the rig at the spawn point.
 renderer.xr.addEventListener('sessionstart', () => {
   if (desktopWalk.active) {
     desktopWalk.disable();
@@ -441,14 +624,21 @@ renderer.xr.addEventListener('sessionstart', () => {
   viewTween = null;
   velocity.set(0, 0, 0);
   turnRate = 0;
-  rig.position.copy(SPAWN).setY(groundAt(SPAWN.x, SPAWN.z));
-  rig.rotation.set(0, spawnYaw(), 0);
+  if (requestedAsset === 'P-101') {
+    rig.position.set(P101_WALK_STAND.x, groundAt(P101_WALK_STAND.x, P101_WALK_STAND.z), P101_WALK_STAND.z);
+    rig.rotation.set(0, Math.atan2(-(P101_LOOK_TARGET.x - P101_WALK_STAND.x), -(P101_LOOK_TARGET.z - P101_WALK_STAND.z)), 0);
+  } else {
+    rig.position.copy(SPAWN).setY(groundAt(SPAWN.x, SPAWN.z));
+    rig.rotation.set(0, spawnYaw(), 0);
+  }
+  vrSpatialPanel?.syncVisibility();
   sun.setExtent(PROFILES.vr.shadowExtent);
   quality.reset();
 });
 renderer.xr.addEventListener('sessionend', () => {
   rig.position.set(0, 0, 0);
   rig.rotation.set(0, 0, 0);
+  vrSpatialPanel?.syncVisibility();
   camera.position.copy(DESKTOP_CAMERA);
   orbit.target.copy(viewTarget(startView));
   orbit.update();
@@ -458,7 +648,6 @@ renderer.xr.addEventListener('sessionend', () => {
 
 function stickAxes(source) {
   const axes = source.gamepad?.axes ?? [];
-  // Quest exposes thumbsticks on axes 2/3; some runtimes use 0/1.
   return axes.length >= 4 ? [axes[2], axes[3]] : [axes[0] ?? 0, axes[1] ?? 0];
 }
 
@@ -467,14 +656,12 @@ function applyDeadzone(v) {
   return a < DEADZONE ? 0 : Math.sign(v) * ((a - DEADZONE) / (1 - DEADZONE));
 }
 
-/** Push the rig out of equipment footprints, measured at the head (room-scale safe). */
 function resolveBlockers() {
   renderer.xr.getCamera().getWorldPosition(headWorld);
   const push = walk.resolve(headWorld.x, headWorld.z);
   if (!push) return;
   rig.position.x += push.x;
   rig.position.z += push.z;
-  // cancel the velocity component into the obstacle so the push does not fight the stick
   const len = Math.hypot(push.x, push.z);
   if (len > 1e-5) {
     const nx = push.x / len;
@@ -521,7 +708,6 @@ function updateLocomotion(dt) {
       if (b && !lastB) resetVR();
       lastB = b;
       if (snapTurn) {
-        // one step per flick: the stick must return toward centre before the next step
         if (snapArmed && Math.abs(rawX) > SNAP_THRESHOLD) {
           snapStep = -Math.sign(rawX) * SNAP_ANGLE;
           snapArmed = false;
@@ -534,7 +720,6 @@ function updateLocomotion(dt) {
     }
   }
 
-  // Frame-rate independent easing toward the stick input.
   const k = 1 - Math.exp(-SMOOTHING * dt);
   velocity.lerp(targetVelocity, k);
   turnRate += (targetTurn - turnRate) * k;
@@ -550,7 +735,6 @@ function updateLocomotion(dt) {
 
   const angle = snapTurn ? snapStep : turnRate * dt;
   if (Math.abs(angle) > 1e-6) {
-    // Rotate around the head, not the rig origin, so the view doesn't swing sideways.
     renderer.xr.getCamera().getWorldPosition(headWorld);
     headWorld.y = rig.position.y;
     rig.position.sub(headWorld).applyAxisAngle(UP, angle).add(headWorld);
@@ -559,7 +743,6 @@ function updateLocomotion(dt) {
 
   resolveBlockers();
 
-  // Follow the ground under the head; eased so slopes feel smooth.
   renderer.xr.getCamera().getWorldPosition(headWorld);
   const groundY = groundAt(headWorld.x, headWorld.z);
   rig.position.y += (groundY - rig.position.y) * (1 - Math.exp(-10 * dt));
@@ -574,17 +757,10 @@ window.addEventListener('resize', () => {
 // ------------------------------------------------------------------ profiling
 let passFrame = 0;
 let shadowAge = 0;
-// animated casters refresh the cached shadow map: pumpjacks every 2nd frame (30 Hz desktop, 36-45 Hz in
-// the headset), windsocks (small, slow sway) every 6th
 const SHADOW_PUMPJACK_FRAMES = 2;
 const SHADOW_WINDSOCK_FRAMES = 6;
 const passes = { main: { calls: 0, tris: 0 }, total: { calls: 0, tris: 0 }, refreshes: 0, rate: 1 };
 
-/**
- * Console helper (window.ecoOil.profile()): triangles and draw calls per top-level
- * scene group, split into what is drawn in the main pass and what casts shadows.
- * Instanced meshes count every active instance; frustum culling is not applied.
- */
 function profileScene() {
   const rows = new Map();
   for (const top of scene.children) {
@@ -605,11 +781,6 @@ function profileScene() {
   return { groups: out, lastFrame: passes };
 }
 
-/**
- * Console helper (window.ecoOil.measurePasses()): renders the current view once with and once
- * without the shadow pass and reports both, plus the average per-frame cost given the cached
- * shadow map's refresh rate at this viewpoint.
- */
 function measurePasses() {
   const info = renderer.info.render;
   renderer.shadowMap.needsUpdate = true;
@@ -655,16 +826,18 @@ renderer.setAnimationLoop((timestamp) => {
     sun.setExtent(profile.shadowExtent);
     sun.follow(viewer, viewDir);
   } else {
-    // desktop orbit: shadow the area being looked at; widen it when orbiting far out
     const dist = camera.position.distanceTo(orbit.target);
     sun.setExtent(THREE.MathUtils.clamp(Math.round(dist * 0.9 / 5) * 5, profile.shadowExtent, 170));
     sun.follow(orbit.target, viewDir.set(0, 0, 0));
   }
-  // near pumpjacks cast shadows; far ones skip the shadow pass and switch to the LOD mesh
+
   if (oilfield) {
     oilfield.pumpjacks.setLodDistance(profile.pumpjackLod * (quality.state.detailDistance / profile.detailDistance));
     oilfield.update(t, dt, sun.centre, sun.extent + 28, viewer);
   }
+  twinRig?.update(dt);
+  spatialMarkers?.update(viewer);
+  twinPicker?.update();
   flare?.update(dt);
   clouds.update(dt, viewer);
   quality.update(dt, viewer);
@@ -676,8 +849,6 @@ renderer.setAnimationLoop((timestamp) => {
     const c = oilfield.pumpjacks.classes;
     diagnostics.info.extra.pumpjacks = `near ${c.near}  mid ${c.mid}  LOD ${c.far}  turn ${snapTurn ? 'snap 30°' : 'smooth'}`;
   }
-  // Cached shadow map: redraw when the sun frustum moved / resized / was invalidated, and at a reduced
-  // rate while animated casters (pumpjacks, windsocks) are inside it. Static frames skip the shadow pass.
   shadowAge++;
   const casters = oilfield?.animatedCasters(sun.centre, sun.extent * 1.5);
   const interval = casters?.pumpjacks ? SHADOW_PUMPJACK_FRAMES : casters?.windsocks ? SHADOW_WINDSOCK_FRAMES : Infinity;
@@ -689,7 +860,6 @@ renderer.setAnimationLoop((timestamp) => {
   diagnostics.update(dt);
   renderer.render(scene, camera);
   const r = renderer.info.render;
-  // frames without a shadow refresh measure the main pass alone; refresh frames give main + shadow
   if (refreshShadow) passes.total = { calls: r.calls, tris: r.triangles };
   else passes.main = { calls: r.calls, tris: r.triangles };
   passFrame++;

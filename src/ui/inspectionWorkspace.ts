@@ -1,0 +1,496 @@
+/**
+ * Desktop Mechanical Equipment Inspection Workspace (Modular TypeScript UI).
+ *
+ * Displays P-101 equipment identification, illustrative specifications, inspection mode
+ * controls (Assembled / Internals / Cutaway / Exploded), continuous 0.0–1.0 Exploded View
+ * separation slider, Sensor Locations toggle, component & sensor detail cards, and
+ * interactive component/sensor manifests.
+ */
+
+import type { EquipmentInspectionState, InspectionMode } from '../domain/twin';
+import type { IAssetCatalogProvider } from '../providers/contracts';
+import type { TwinStore } from '../services/twinStore';
+
+export interface InspectionWorkspaceOptions {
+  readonly catalog: IAssetCatalogProvider;
+  readonly store: TwinStore;
+  readonly onFocusEquipment: (mode?: InspectionMode) => void;
+}
+
+export interface InspectionWorkspaceController {
+  readonly element: HTMLElement;
+  dispose(): void;
+}
+
+const WORKSPACE_CSS = `
+.eo-insp {
+  position: fixed;
+  top: 14px;
+  right: 14px;
+  bottom: 76px;
+  width: 382px;
+  max-width: calc(100vw - 28px);
+  z-index: 18;
+  display: none;
+  flex-direction: column;
+  background: rgba(10, 17, 26, 0.92);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  border: 1px solid rgba(148, 163, 184, 0.24);
+  border-radius: 12px;
+  box-shadow: 0 12px 36px rgba(0, 0, 0, 0.45);
+  color: #e2e8f0;
+  font: 12.5px/1.42 system-ui, -apple-system, "Segoe UI", sans-serif;
+  overflow: hidden;
+}
+.eo-insp.open { display: flex; }
+body.eo-diag-open .eo-insp { top: 186px; }
+.eo-insp * { box-sizing: border-box; }
+.eo-insp-hdr {
+  padding: 12px 14px 10px;
+  background: linear-gradient(180deg, rgba(15, 107, 76, 0.28), rgba(10, 17, 26, 0));
+  border-bottom: 1px solid rgba(148, 163, 184, 0.18);
+  flex: none;
+}
+.eo-insp-toprow { display: flex; justify-content: space-between; align-items: flex-start; gap: 8px; }
+.eo-insp-kicker {
+  font: 700 10.5px/1.2 ui-monospace, SFMono-Regular, Menlo, monospace;
+  letter-spacing: 0.5px;
+  color: #eab308;
+  text-transform: uppercase;
+}
+.eo-insp-title { margin: 3px 0 2px; font-size: 15px; font-weight: 700; color: #f8fafc; }
+.eo-insp-sub { font-size: 11.5px; color: #94a3b8; }
+.eo-insp-pill {
+  display: inline-block;
+  margin-top: 6px;
+  padding: 2px 7px;
+  border-radius: 4px;
+  font-size: 10.5px;
+  font-weight: 600;
+  background: rgba(56, 189, 248, 0.13);
+  border: 1px solid rgba(56, 189, 248, 0.35);
+  color: #bae6fd;
+}
+.eo-insp-iconbtn {
+  appearance: none;
+  border: 1px solid rgba(148, 163, 184, 0.25);
+  background: rgba(30, 41, 59, 0.7);
+  color: #e2e8f0;
+  border-radius: 6px;
+  padding: 4px 8px;
+  font-size: 12px;
+  cursor: pointer;
+}
+.eo-insp-iconbtn:hover { background: rgba(51, 65, 85, 0.9); }
+.eo-insp-controls {
+  padding: 10px 14px;
+  border-bottom: 1px solid rgba(148, 163, 184, 0.16);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  flex: none;
+}
+.eo-insp-modes {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 5px;
+}
+.eo-insp-btn {
+  appearance: none;
+  border: 1px solid rgba(148, 163, 184, 0.22);
+  background: rgba(22, 34, 50, 0.85);
+  color: #cbd5e1;
+  padding: 6px 6px;
+  border-radius: 6px;
+  font: 600 11.5px/1.2 system-ui, sans-serif;
+  cursor: pointer;
+  text-align: center;
+  transition: background 0.12s, border-color 0.12s;
+}
+.eo-insp-btn:hover { background: rgba(36, 54, 77, 0.95); color: #ffffff; }
+.eo-insp-btn[aria-pressed="true"] {
+  background: #0f6b4c;
+  border-color: #34d399;
+  color: #ffffff;
+}
+.eo-insp-slider-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  background: rgba(15, 23, 42, 0.75);
+  padding: 6px 9px;
+  border-radius: 7px;
+  border: 1px solid rgba(148, 163, 184, 0.14);
+}
+.eo-insp-slider-row label { font-size: 11px; font-weight: 600; color: #cbd5e1; white-space: nowrap; }
+.eo-insp-slider-row input[type="range"] { flex: 1; accent-color: #d9a441; cursor: pointer; }
+.eo-insp-slider-val {
+  font: 700 11px/1 ui-monospace, Menlo, monospace;
+  color: #fbbf24;
+  min-width: 36px;
+  text-align: right;
+}
+.eo-insp-actions { display: grid; grid-template-columns: 1.3fr 1fr 1fr; gap: 5px; }
+.eo-insp-replica-note {
+  display: none;
+  padding: 6px 9px;
+  border-radius: 6px;
+  background: rgba(14, 116, 144, 0.22);
+  border: 1px solid rgba(56, 189, 248, 0.4);
+  color: #bae6fd;
+  font-size: 11px;
+}
+.eo-insp-replica-note.show { display: block; }
+.eo-insp-body {
+  flex: 1;
+  overflow-y: auto;
+  padding: 12px 14px 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.eo-insp-card {
+  background: rgba(17, 27, 40, 0.86);
+  border: 1px solid rgba(148, 163, 184, 0.18);
+  border-radius: 8px;
+  padding: 10px 11px;
+}
+.eo-insp-card.highlight-comp { border-color: rgba(245, 158, 11, 0.55); }
+.eo-insp-card.highlight-sensor { border-color: rgba(56, 189, 248, 0.6); }
+.eo-insp-sec-hdr {
+  font: 700 10.5px/1.2 ui-monospace, Menlo, monospace;
+  letter-spacing: 0.45px;
+  text-transform: uppercase;
+  color: #94a3b8;
+  margin-bottom: 6px;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+.eo-insp-detail-title { font-size: 14px; font-weight: 700; color: #f8fafc; margin: 2px 0 5px; }
+.eo-insp-detail-p { margin: 4px 0; color: #cbd5e1; font-size: 12px; }
+.eo-insp-list { margin: 6px 0 0; padding-left: 16px; color: #dbeafe; font-size: 11.5px; }
+.eo-insp-list li { margin: 3px 0; }
+.eo-insp-phase4 {
+  margin-top: 8px;
+  padding: 6px 9px;
+  border-radius: 6px;
+  background: rgba(30, 41, 59, 0.95);
+  border: 1px solid rgba(56, 189, 248, 0.45);
+  color: #7dd3fc;
+  font: 600 11.5px/1.3 system-ui, sans-serif;
+}
+.eo-insp-items { display: flex; flex-direction: column; gap: 3px; }
+.eo-insp-item {
+  appearance: none;
+  width: 100%;
+  text-align: left;
+  border: 1px solid rgba(148, 163, 184, 0.14);
+  background: rgba(15, 23, 36, 0.72);
+  color: #e2e8f0;
+  padding: 6px 8px;
+  border-radius: 6px;
+  cursor: pointer;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 6px;
+  font: 12px/1.25 system-ui, sans-serif;
+}
+.eo-insp-item:hover { background: rgba(30, 46, 68, 0.9); border-color: rgba(125, 211, 252, 0.4); }
+.eo-insp-item.active {
+  background: rgba(217, 155, 38, 0.2);
+  border-color: #f59e0b;
+  color: #ffffff;
+}
+.eo-insp-item.active-sensor {
+  background: rgba(14, 116, 144, 0.28);
+  border-color: #38bdf8;
+  color: #ffffff;
+}
+.eo-insp-tag {
+  font: 600 10px/1 ui-monospace, Menlo, monospace;
+  color: #94a3b8;
+  padding: 2px 5px;
+  border-radius: 4px;
+  background: rgba(30, 41, 59, 0.85);
+  white-space: nowrap;
+}
+.eo-insp-specs {
+  display: grid;
+  grid-template-columns: 1fr 1.15fr;
+  gap: 5px 8px;
+  margin-top: 6px;
+  font-size: 11.5px;
+}
+.eo-insp-specs dt { color: #94a3b8; }
+.eo-insp-specs dd { margin: 0; color: #f1f5f9; font-weight: 600; text-align: right; }
+@media (max-width: 760px) {
+  .eo-insp { width: calc(100vw - 20px); right: 10px; top: auto; max-height: 54vh; }
+}
+`;
+
+export function createInspectionWorkspace(
+  options: InspectionWorkspaceOptions
+): InspectionWorkspaceController {
+  const { catalog, store, onFocusEquipment } = options;
+  const asset = catalog.getAssetById('P-101')!;
+  const components = catalog.getComponentsForAsset('P-101');
+  const sensors = catalog.getSensorsForAsset('P-101');
+
+  const styleEl = document.createElement('style');
+  const hiddenByParam = new URLSearchParams(location.search).get('ui') === '0';
+  styleEl.textContent =
+    WORKSPACE_CSS + (hiddenByParam ? '.eo-insp { display: none !important; }' : '');
+  document.head.appendChild(styleEl);
+
+  const root = document.createElement('aside');
+  root.className = 'eo-insp';
+  root.setAttribute('aria-label', 'Equipment Inspection Workspace');
+
+  // Stop pointer/wheel events from orbiting or zooming the 3D scene while using the workspace
+  for (const ev of ['pointerdown', 'pointermove', 'pointerup', 'wheel', 'click']) {
+    root.addEventListener(ev, (e) => e.stopPropagation());
+  }
+
+  root.innerHTML = `
+    <div class="eo-insp-hdr">
+      <div class="eo-insp-toprow">
+        <div>
+          <div class="eo-insp-kicker">${asset.id} · TAG ${asset.tag} · ${asset.zoneId} / ${asset.parentSkidId}</div>
+          <div class="eo-insp-title">${asset.name}</div>
+          <div class="eo-insp-sub">Discipline: Mechanical Maintenance · ${asset.parentSkidName}</div>
+        </div>
+        <button type="button" class="eo-insp-iconbtn" data-act="close" title="Close inspection workspace (Esc)">✕</button>
+      </div>
+      <span class="eo-insp-pill">Illustrative Prototype Specifications · No Live Telemetry in Phase 3</span>
+    </div>
+
+    <div class="eo-insp-controls">
+      <div class="eo-insp-modes" role="group" aria-label="Inspection visualization modes">
+        <button type="button" class="eo-insp-btn" data-mode="assembled">Assembled</button>
+        <button type="button" class="eo-insp-btn" data-mode="internal">Internals</button>
+        <button type="button" class="eo-insp-btn" data-mode="cutaway">Cutaway</button>
+        <button type="button" class="eo-insp-btn" data-mode="exploded">Exploded</button>
+      </div>
+
+      <div class="eo-insp-slider-row">
+        <label for="eo-explode-range">Explode View</label>
+        <input id="eo-explode-range" type="range" min="0" max="100" step="1" value="0" />
+        <span class="eo-insp-slider-val" data-slot="explode-val">0%</span>
+      </div>
+
+      <div class="eo-insp-replica-note" data-slot="replica-note">
+        <b>Virtual Inspection Replica:</b> Expanded in the clear GC-1 apron for safe component visualization. Installed P-101 remains connected on PS-101.
+      </div>
+
+      <div class="eo-insp-actions">
+        <button type="button" class="eo-insp-btn" data-act="sensors">Sensor Locations (${sensors.length})</button>
+        <button type="button" class="eo-insp-btn" data-act="focus">Focus Camera</button>
+        <button type="button" class="eo-insp-btn" data-act="reset">Reset</button>
+      </div>
+    </div>
+
+    <div class="eo-insp-body">
+      <div class="eo-insp-card" data-slot="detail-card"></div>
+
+      <div class="eo-insp-card">
+        <div class="eo-insp-sec-hdr">
+          <span>Mechanical Components (${components.length})</span>
+          <span data-slot="internals-badge">Internals: unloaded</span>
+        </div>
+        <div class="eo-insp-items" data-slot="comp-list"></div>
+      </div>
+
+      <div class="eo-insp-card">
+        <div class="eo-insp-sec-hdr">
+          <span>Spatial Sensor Anchors (${sensors.length})</span>
+          <span>Phase 4 Ready</span>
+        </div>
+        <div class="eo-insp-items" data-slot="sensor-list"></div>
+      </div>
+
+      <div class="eo-insp-card">
+        <div class="eo-insp-sec-hdr">
+          <span>Illustrative Technical Specifications</span>
+          <span>Fictional Ref</span>
+        </div>
+        <div class="eo-insp-detail-p">${asset.technicalDescription}</div>
+        <dl class="eo-insp-specs">
+          ${asset.specifications.map((s) => `<dt>${s.label}</dt><dd>${s.value}</dd>`).join('')}
+        </dl>
+      </div>
+    </div>
+  `;
+
+  document.body.appendChild(root);
+
+  const detailCard = root.querySelector<HTMLElement>('[data-slot="detail-card"]')!;
+  const compList = root.querySelector<HTMLElement>('[data-slot="comp-list"]')!;
+  const sensorList = root.querySelector<HTMLElement>('[data-slot="sensor-list"]')!;
+  const internalsBadge = root.querySelector<HTMLElement>('[data-slot="internals-badge"]')!;
+  const explodeRange = root.querySelector<HTMLInputElement>('#eo-explode-range')!;
+  const explodeVal = root.querySelector<HTMLElement>('[data-slot="explode-val"]')!;
+  const replicaNote = root.querySelector<HTMLElement>('[data-slot="replica-note"]')!;
+  const sensorBtn = root.querySelector<HTMLButtonElement>('[data-act="sensors"]')!;
+  const modeButtons = [...root.querySelectorAll<HTMLButtonElement>('[data-mode]')];
+
+  // Build component buttons
+  const compBtnMap = new Map<string, HTMLButtonElement>();
+  for (const comp of components) {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.className = 'eo-insp-item';
+    b.innerHTML = `<span>${comp.name}</span><span class="eo-insp-tag">${comp.tier === 'internal' ? 'INT' : 'EXT'} · ${comp.code}</span>`;
+    b.addEventListener('click', () => store.selectComponent(comp.id));
+    compList.appendChild(b);
+    compBtnMap.set(comp.id, b);
+  }
+
+  // Build sensor buttons
+  const sensorBtnMap = new Map<string, HTMLButtonElement>();
+  for (const s of sensors) {
+    const b = document.createElement('button');
+    b.type = 'button';
+    b.className = 'eo-insp-item';
+    b.innerHTML = `<span><b>${s.id}</b> · ${s.typeLabel}</span><span class="eo-insp-tag">${s.unit}</span>`;
+    b.addEventListener('click', () => store.selectSensor(s.id));
+    sensorList.appendChild(b);
+    sensorBtnMap.set(s.id, b);
+  }
+
+  // Wire controls
+  for (const mb of modeButtons) {
+    mb.addEventListener('click', () => {
+      const m = mb.dataset.mode as InspectionMode;
+      store.setMode(m);
+      if (m === 'exploded') onFocusEquipment('exploded');
+    });
+  }
+
+  explodeRange.addEventListener('input', () => {
+    const wasExploded = store.getState().mode === 'exploded';
+    const factor = Number(explodeRange.value) / 100;
+    store.setExplodeFactor(factor);
+    if (!wasExploded && factor > 0) {
+      onFocusEquipment('exploded');
+    }
+  });
+
+  sensorBtn.addEventListener('click', () => store.toggleSensorLocations());
+  root.querySelector('[data-act="focus"]')?.addEventListener('click', () => {
+    onFocusEquipment(store.getState().mode);
+  });
+  root.querySelector('[data-act="reset"]')?.addEventListener('click', () => {
+    store.resetInspection();
+    onFocusEquipment('assembled');
+  });
+  root.querySelector('[data-act="close"]')?.addEventListener('click', () => {
+    store.closeInspection();
+  });
+
+  function renderDetailCard(state: EquipmentInspectionState): void {
+    const selectedSensor = store.getSelectedSensor();
+    const selectedComp = store.getSelectedComponent();
+
+    detailCard.classList.remove('highlight-comp', 'highlight-sensor');
+
+    if (selectedSensor) {
+      detailCard.classList.add('highlight-sensor');
+      const hostComp = catalog.getComponentById(selectedSensor.componentId);
+      detailCard.innerHTML = `
+        <div class="eo-insp-sec-hdr">
+          <span>Selected Sensor Anchor</span>
+          <span>${selectedSensor.location.anchorId}</span>
+        </div>
+        <div class="eo-insp-detail-title">${selectedSensor.id} — ${selectedSensor.label}</div>
+        <div class="eo-insp-detail-p"><b>Type:</b> ${selectedSensor.typeLabel} &nbsp;·&nbsp; <b>Unit:</b> <code>${selectedSensor.unit}</code></div>
+        <div class="eo-insp-detail-p"><b>Associated Component:</b> ${hostComp ? `${hostComp.name} (<code>${hostComp.id}</code>)` : selectedSensor.componentId}</div>
+        <div class="eo-insp-detail-p"><b>Mounting:</b> ${selectedSensor.location.mountingDescription}</div>
+        <div class="eo-insp-detail-p"><b>Measurement Purpose:</b> ${selectedSensor.measurementPurpose}</div>
+        <div class="eo-insp-phase4">${selectedSensor.phaseStatusNote} · Illustrative sensor location only</div>
+      `;
+      return;
+    }
+
+    if (selectedComp) {
+      detailCard.classList.add('highlight-comp');
+      const linkedSensors = sensors.filter((s) => s.componentId === selectedComp.id);
+      const sensorHtml =
+        linkedSensors.length > 0
+          ? `<div class="eo-insp-detail-p"><b>Sensor Anchors on Component:</b> ${linkedSensors
+              .map((s) => `<code>${s.id}</code> (${s.unit})`)
+              .join(', ')}</div>`
+          : '';
+
+      detailCard.innerHTML = `
+        <div class="eo-insp-sec-hdr">
+          <span>Selected Mechanical Component</span>
+          <span>${selectedComp.tier.toUpperCase()} · ${selectedComp.visualBinding.glbNodeName}</span>
+        </div>
+        <div class="eo-insp-detail-title">${selectedComp.name}</div>
+        <div class="eo-insp-detail-p"><b>Component ID:</b> <code>${selectedComp.id}</code></div>
+        <div class="eo-insp-detail-p"><b>Mechanical Function:</b> ${selectedComp.mechanicalPurpose}</div>
+        <div class="eo-insp-detail-p">${selectedComp.functionalDescription}</div>
+        ${sensorHtml}
+        <div class="eo-insp-sec-hdr" style="margin-top:8px;"><span>General Inspection Considerations</span></div>
+        <ul class="eo-insp-list">
+          ${selectedComp.inspectionConsiderations.map((item) => `<li>${item}</li>`).join('')}
+        </ul>
+      `;
+      return;
+    }
+
+    detailCard.innerHTML = `
+      <div class="eo-insp-sec-hdr">
+        <span>Equipment Selection · ${asset.id}</span>
+        <span> Mode: ${state.mode.toUpperCase()}</span>
+      </div>
+      <div class="eo-insp-detail-title">Click any pump component or sensor marker</div>
+      <div class="eo-insp-detail-p">
+        Select exterior or internal components directly on <b>P-101</b> in the 3D scene or from the manifest below to review mechanical function, sensor mounting points, and pre-job inspection considerations.
+      </div>
+    `;
+  }
+
+  function render(state: EquipmentInspectionState): void {
+    root.classList.toggle('open', state.workspaceOpen);
+    if (!state.workspaceOpen) return;
+
+    for (const mb of modeButtons) {
+      const m = mb.dataset.mode as InspectionMode;
+      const active =
+        state.mode === m || (m === 'assembled' && state.mode === 'component');
+      mb.setAttribute('aria-pressed', String(active));
+    }
+
+    const pct = Math.round(state.explodeFactor * 100);
+    explodeRange.value = String(pct);
+    explodeVal.textContent = `${pct}%`;
+    replicaNote.classList.toggle('show', state.mode === 'exploded');
+    sensorBtn.setAttribute('aria-pressed', String(state.showSensorLocations));
+    internalsBadge.textContent = `Internals: ${state.internalsLoadState}`;
+
+    for (const [cid, btn] of compBtnMap) {
+      btn.classList.toggle('active', state.selection.componentId === cid);
+    }
+    for (const [sid, btn] of sensorBtnMap) {
+      btn.classList.toggle('active-sensor', state.selection.sensorId === sid);
+    }
+
+    renderDetailCard(state);
+  }
+
+  const unsub = store.subscribe(render);
+  render(store.getState());
+
+  return {
+    element: root,
+    dispose() {
+      unsub();
+      root.remove();
+      styleEl.remove();
+    },
+  };
+}

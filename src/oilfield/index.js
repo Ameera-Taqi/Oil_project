@@ -149,17 +149,39 @@ export function buildOilfield(kit, { renderer, lodDistance = 90 }) {
   const statics = batcher.build('Facility');
   group.add(statics.group, fences.mesh, signs.mesh, power.wires, socks.mesh, entrance.markings, entrance.sign, shadows);
 
-  // Phase 3 hooks: metadata-only registry with a scene anchor per item
-  const registry = EQUIPMENT.map((e) => ({
-    id: e.id,
-    name: e.name,
-    type: e.type,
-    zone: e.zone,
-    zoneName: ZONES[e.zone]?.name,
-    position: { x: +e.x.toFixed(2), y: +e.y.toFixed(2), z: +e.z.toFixed(2) },
-    yaw: +(e.yaw ?? 0).toFixed(3),
-    status: e.status,
-  }));
+  // Phase 3 hooks: metadata registry with canonical P-101 Digital Twin asset entry
+  const ps101 = byId.get('PS-101');
+  const p101World = {
+    x: +ps101.x.toFixed(2),
+    y: +ps101.y.toFixed(2),
+    z: +(ps101.z + 0.7).toFixed(2),
+    yaw: +(ps101.yaw ?? 0).toFixed(3),
+  };
+  const registry = [
+    ...EQUIPMENT.map((e) => ({
+      id: e.id,
+      name: e.name,
+      type: e.type,
+      zone: e.zone,
+      zoneName: ZONES[e.zone]?.name,
+      position: { x: +e.x.toFixed(2), y: +e.y.toFixed(2), z: +e.z.toFixed(2) },
+      yaw: +(e.yaw ?? 0).toFixed(3),
+      status: e.status,
+    })),
+    {
+      id: 'P-101',
+      tag: 'P-101A',
+      parentSkid: 'PS-101',
+      name: 'Crude Oil Transfer Centrifugal Pump P-101',
+      type: 'centrifugal-pump',
+      zone: 'GC-1',
+      zoneName: ZONES['GC-1']?.name,
+      position: { x: p101World.x, y: p101World.y, z: p101World.z },
+      yaw: p101World.yaw,
+      digitalTwin: true,
+      status: { state: 'digital-twin-ready', source: 'static-catalog', note: 'Telemetry available in Phase 4' },
+    },
+  ];
   const anchors = new THREE.Group();
   anchors.name = 'EquipmentAnchors';
   for (const r of registry) {
@@ -183,6 +205,7 @@ export function buildOilfield(kit, { renderer, lodDistance = 90 }) {
     group,
     site: SITE,
     registry,
+    p101Placement: p101World,
     blockers,
     flareTip,
     audio,
