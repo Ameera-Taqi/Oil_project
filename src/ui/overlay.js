@@ -4,7 +4,7 @@ import { BRAND, fullTitle } from '../config/branding.js';
  * Primary application overlay (Phase 3):
  * - Top-left EcoOil identity card ("Virtual Maintenance Pre-Job Planning & Assessment").
  * - Bottom-centre Mechanical Maintenance toolbar:
- *     Enter VR | Locate P-101 · Inspect Equipment · Exploded View · Sensors | Walk · Explore Site | Site Env · Sound · Help · Stats
+ *     Enter VR | Locate P-101 · Inspect Equipment · Exploded View · Sensors · Telemetry | Walk · Explore Site | Site Env · Sound · Help · Stats
  * - Secondary Site Environment popover preserving the monthly flaring simulation context.
  * - Help dialog documenting Desktop and Meta Quest controller bindings.
  */
@@ -60,6 +60,7 @@ const ICON = {
   locate: '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="7"/><circle cx="12" cy="12" r="2"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/></svg>',
   inspect: '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M9 4v16M13 9h5M13 13h5"/></svg>',
   explode: '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 12h4M16 12h4M9 7l-3-3M15 7l3-3M9 17l-3 3M15 17l3 3"/><rect x="9" y="9" width="6" height="6" rx="1"/></svg>',
+  telemetry: '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 17l5-6 4 4 5-8 4 5"/><path d="M3 21h18"/></svg>',
   sensor: '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M6.3 6.3a8 8 0 0 0 0 11.4M17.7 6.3a8 8 0 0 1 0 11.4"/></svg>',
   env: '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 3c2.5 3.5 4 6.2 4 8.5a4 4 0 1 1-8 0C8 9.2 9.5 6.5 12 3z"/><path d="M5 20h14"/></svg>',
   reset: '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 12a9 9 0 1 0 3-6.7"/><path d="M3 3v6h6"/></svg>',
@@ -149,6 +150,7 @@ export function createOverlay({
   onToggleInspect,
   onToggleExplode,
   onToggleSensors,
+  onOpenTelemetry,
   onReset,
   onToggleWalk,
   onToggleStats,
@@ -178,6 +180,8 @@ export function createOverlay({
   explodeBtn.setAttribute('aria-pressed', 'false');
   const sensorsBtn = button(ICON.sensor, 'Sensors', 'Show/hide P-101 Spatial Sensor Locations (S)', onToggleSensors);
   sensorsBtn.setAttribute('aria-pressed', 'false');
+  const telemetryBtn = button(ICON.telemetry, 'Telemetry', 'P-101 simulated telemetry dashboard (T) — not live data', onOpenTelemetry);
+  telemetryBtn.setAttribute('aria-pressed', 'false');
 
   // Exploration & navigation
   const walk = button(ICON.walk, 'Walk', 'First-person walk mode (F): drag to look, W A S D to move', onToggleWalk);
@@ -221,6 +225,7 @@ export function createOverlay({
     inspectBtn,
     explodeBtn,
     sensorsBtn,
+    telemetryBtn,
     sep(),
     walk,
     reset,
@@ -237,13 +242,14 @@ export function createOverlay({
     <ul>
       <li><b>Click</b> P-101 component or sensor marker to inspect</li>
       <li><b>Drag</b> to orbit · <b>Scroll</b> to zoom · <b>Walk (F)</b>: WASD + mouse</li>
-      <li><b>P</b> Locate P-101 · <b>I</b> Inspect · <b>E</b> Explode · <b>S</b> Sensors · <b>R</b> Entrance</li>
+      <li><b>P</b> Locate P-101 · <b>I</b> Inspect · <b>E</b> Explode · <b>S</b> Sensors · <b>T</b> Telemetry · <b>R</b> Entrance</li>
+      <li><b>Telemetry</b> is simulated demonstration data, not live industrial data</li>
       <li><b>Site Env</b> (or ← →): secondary flaring month simulation</li>
     </ul>
     <h3>Meta Quest WebXR Controls</h3>
     <ul>
       <li><b>Trigger</b>: select equipment, components, sensors & spatial UI</li>
-      <li><b>Right A</b>: toggle spatial inspection workspace</li>
+      <li><b>Right A</b>: toggle spatial inspection workspace (Inspection / Telemetry pages)</li>
       <li><b>Right B</b>: return to main entrance</li>
       <li><b>Left Stick</b>: walk (click to boost) · <b>Right Stick</b>: turn (click: 30° snap)</li>
       <li><b>Left X</b>: diagnostics · <b>Left Y</b>: audio mute</li>
@@ -304,8 +310,9 @@ export function createOverlay({
       stats.setAttribute('aria-pressed', String(v));
       document.body.classList.toggle('eo-diag-open', v);
     },
-    syncTwinState(twinState) {
-      inspectBtn.setAttribute('aria-pressed', String(twinState.workspaceOpen));
+    syncTwinState(twinState, telemetryOpen = false) {
+      inspectBtn.setAttribute('aria-pressed', String(twinState.workspaceOpen && !telemetryOpen));
+      telemetryBtn.setAttribute('aria-pressed', String(telemetryOpen));
       explodeBtn.setAttribute('aria-pressed', String(twinState.mode === 'exploded'));
       sensorsBtn.setAttribute('aria-pressed', String(twinState.showSensorLocations));
     },

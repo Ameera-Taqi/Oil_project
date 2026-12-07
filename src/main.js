@@ -27,6 +27,12 @@ import { SpatialMarkers } from './interaction/spatialMarkers.ts';
 import { VrSpatialPanel } from './interaction/vrSpatialPanel.ts';
 import { PointerAndXrPicker } from './interaction/pointerAndXrPicker.ts';
 import { createInspectionWorkspace } from './ui/inspectionWorkspace.ts';
+import { createIllustrativeRangeProvider } from './providers/catalog/p101ReferenceRanges.ts';
+import { createSimulationTelemetryProvider } from './providers/simulation/simulationTelemetryProvider.ts';
+import { DEFAULT_SIMULATION_CONFIG } from './providers/simulation/simulationConfig.ts';
+import { findScenario } from './providers/simulation/scenarios.ts';
+import { DEFAULT_TELEMETRY_SERVICE_CONFIG } from './services/telemetryConfig.ts';
+import { createTelemetryService, withFreshnessTimeouts } from './services/telemetryService.ts';
 
 const params = new URLSearchParams(location.search);
 const profile = pickProfile();
@@ -104,6 +110,30 @@ diagnostics.info.extra.profile = `${profile.name} (${DEVICE})`;
 // ------------------------------------------------------------------ Digital Twin domain & store (Phase 3)
 const catalog = createStaticAssetCatalogProvider();
 const twinStore = createTwinStore(catalog);
+
+// ------------------------------------------------------------------ telemetry composition root (Phase 4)
+// The only place that knows the concrete provider. Everything else depends on TelemetryService,
+// ITelemetryStreamPort and ISimulationControlPort, so a read-only real provider can replace the
+// simulation here without UI changes. Deep links: ?scenario=A..E  ?speed=5  ?paused=1  ?panel=telemetry
+const requestedScenario = params.get('scenario') ? findScenario(params.get('scenario')) : null;
+const telemetryRuntime = createSimulationTelemetryProvider({
+  catalog,
+  scenarioId: requestedScenario?.id,
+  speed: params.get('speed') === '5' ? 5 : 1,
+  playing: params.get('paused') !== '1',
+});
+const telemetryService = createTelemetryService({
+  provider: telemetryRuntime.provider,
+  catalog,
+  ranges: createIllustrativeRangeProvider(),
+  config: withFreshnessTimeouts(DEFAULT_TELEMETRY_SERVICE_CONFIG, DEFAULT_SIMULATION_CONFIG.sensors),
+});
+const telemetryUi = { service: telemetryService, control: telemetryRuntime.control };
+telemetryService.start();
+window.addEventListener('pagehide', () => {
+  telemetryService.dispose();
+  telemetryRuntime.provider.dispose();
+});
 
 // ------------------------------------------------------------------ lighting & environment
 createSky(renderer, scene, SUN_DIRECTION, { cloudCoverage: 0 });
@@ -202,6 +232,7 @@ loadKit(renderer, (e) => {
       store: twinStore,
       rig: twinRig,
       p101WorldPos: p101Pos,
+      telemetry: telemetryService,
     });
 
     vrSpatialPanel = new VrSpatialPanel({
@@ -213,6 +244,7 @@ loadKit(renderer, (e) => {
       defaultLookAt: new THREE.Vector3(P101_WALK_STAND.x, p101Pos.y + 1.48, P101_WALK_STAND.z),
       onGoToP101: () => goToP101({ openWorkspace: true }),
       groundAt,
+      telemetry: telemetryUi,
     });
 
     twinPicker = new PointerAndXrPicker({
@@ -256,6 +288,9 @@ loadKit(renderer, (e) => {
       if (params.get('sensors') === '1') {
         twinStore.setShowSensorLocations(true);
       }
+      const reqSensor = params.get('sensor')?.toUpperCase();
+      if (reqSensor && catalog.getSensorById(reqSensor)) twinStore.selectSensor(reqSensor);
+      if (params.get('panel') === 'telemetry') openTelemetry();
     }
 
     flare = createFlare(oilfield.flareTip);
@@ -299,6 +334,20 @@ loadKit(renderer, (e) => {
         store: twinStore,
         rig: twinRig,
         getDiagnostics: () => twinRig.getDiagnosticsSummary(),
+      },
+      telemetry: {
+        service: telemetryService,
+        control: telemetryRuntime.control,
+        openTelemetry,
+        vrPanel: vrSpatialPanel,
+        export: () => telemetryService.exportSnapshot(),
+        getDiagnostics: () => ({
+          notice: telemetryService.exportSnapshot().notice,
+          service: telemetryService.getDiagnostics(),
+          provider: telemetryRuntime.getDiagnostics(),
+          markerBadgeRedraws: spatialMarkers?.badgeRedraws ?? 0,
+          vrPanelRedraws: vrSpatialPanel?.redraws ?? 0,
+        }),
       },
       diagnostics,
       camera,
@@ -503,11 +552,38 @@ function resetView() {
   }
 }
 
-createInspectionWorkspace({
+const workspace = createInspectionWorkspace({
   catalog,
   store: twinStore,
   onFocusEquipment: (mode) => goToP101({ openWorkspace: true, mode }),
+  telemetry: telemetryUi,
+  onTabChange: (tab) => overlay?.syncTwinState(twinStore.getState(), twinStore.getState().workspaceOpen && tab === 'telemetry'),
 });
+
+/** Open the P-101 workspace on the Telemetry tab (desktop) / Telemetry page (VR); toggles closed if already there. */
+function openTelemetry() {
+  const st = twinStore.getState();
+  const onTelemetry = renderer.xr.isPresenting ? vrSpatialPanel?.getPage() === 'telemetry' : workspace.getTab() === 'telemetry';
+  if (st.workspaceOpen && onTelemetry) {
+    twinStore.closeInspection();
+    return;
+  }
+  if (!st.workspaceOpen) twinStore.toggleWorkspace('P-101');
+  workspace.setTab('telemetry');
+  vrSpatialPanel?.setPage('telemetry');
+  vrSpatialPanel?.syncVisibility();
+}
+
+function updateTelemetryDiagnostics() {
+  const clock = telemetryRuntime.control.getClockState();
+  const sc = telemetryRuntime.control.getScenario();
+  const snaps = telemetryService.getSnapshots();
+  const avail = snaps.filter((s) => s.availability === 'available').length;
+  const d = telemetryService.getDiagnostics();
+  const hist = Object.values(d.historySamples);
+  diagnostics.info.extra.telemetry = `SIMULATED ${sc.code} ${clock.playing ? '▶' : '❚❚'}${clock.speed}× · ${avail}/${snaps.length} avail · hist ${Math.max(0, ...hist)}/${d.historyCapacityPerSensor} · subs ${d.stateListeners} · recompute ${d.lastRecomputeCostMs} ms`;
+}
+setInterval(updateTelemetryDiagnostics, 1000);
 
 const overlay = createOverlay({
   renderer,
@@ -540,6 +616,14 @@ const overlay = createOverlay({
     twinStore.toggleSensorLocations();
     vrSpatialPanel?.syncVisibility();
   },
+  onOpenTelemetry: () => {
+    const wasOpen = twinStore.getState().workspaceOpen;
+    openTelemetry();
+    if (!wasOpen && !renderer.xr.isPresenting) {
+      const dist = camera.position.distanceTo(new THREE.Vector3(64, camera.position.y, -94.3));
+      if (dist > 18) goToP101({ openWorkspace: true });
+    }
+  },
   onReset: resetView,
   onToggleWalk: toggleWalk,
   onToggleStats: () => {
@@ -550,7 +634,7 @@ const overlay = createOverlay({
 });
 
 twinStore.subscribe((st) => {
-  overlay.syncTwinState(st);
+  overlay.syncTwinState(st, st.workspaceOpen && workspace.getTab() === 'telemetry');
   diagnostics.info.extra.twin = `P-101 mode=${st.mode} explode=${Math.round(st.explodeFactor * 100)}% internals=${st.internalsLoadState}`;
 });
 
@@ -581,6 +665,7 @@ window.addEventListener('keydown', (e) => {
     if (!desktopWalk.active) twinStore.toggleSensorLocations();
   }
   if (e.key === 'r' || e.key === 'R') resetView();
+  if ((e.key === 't' || e.key === 'T') && !desktopWalk.active) openTelemetry();
   if (e.key === 'f' || e.key === 'F') toggleWalk();
   if (e.key === '`') {
     diagnostics.setVisible(!diagnostics.visible);

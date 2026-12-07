@@ -8,17 +8,30 @@
  */
 
 import type { EquipmentInspectionState, InspectionMode } from '../domain/twin';
-import type { IAssetCatalogProvider } from '../providers/contracts';
+import type { IAssetCatalogProvider, ISimulationControlPort } from '../providers/contracts';
+import { TELEMETRY_UI_REFRESH } from '../services/telemetryConfig';
+import type { TelemetryService } from '../services/telemetryService';
 import type { TwinStore } from '../services/twinStore';
+import { createTelemetryDashboard, type TelemetryDashboardController } from './telemetryDashboard';
+import { AVAILABILITY_STYLE, SIMULATED_TELEMETRY_NOTICE, describeReading } from './telemetryFormat';
+
+export type WorkspaceTab = 'equipment' | 'telemetry';
 
 export interface InspectionWorkspaceOptions {
   readonly catalog: IAssetCatalogProvider;
   readonly store: TwinStore;
   readonly onFocusEquipment: (mode?: InspectionMode) => void;
+  readonly telemetry?: {
+    readonly service: TelemetryService;
+    readonly control: ISimulationControlPort | null;
+  } | null;
+  readonly onTabChange?: (tab: WorkspaceTab) => void;
 }
 
 export interface InspectionWorkspaceController {
   readonly element: HTMLElement;
+  getTab(): WorkspaceTab;
+  setTab(tab: WorkspaceTab): void;
   dispose(): void;
 }
 
@@ -44,6 +57,20 @@ const WORKSPACE_CSS = `
   overflow: hidden;
 }
 .eo-insp.open { display: flex; }
+.eo-insp.wide { width: 452px; }
+.eo-insp.wide .eo-insp-controls { display: none; }
+.eo-insp-tabs { display: grid; grid-template-columns: 1fr 1fr; gap: 0; border-bottom: 1px solid rgba(148, 163, 184, 0.16); flex: none; }
+.eo-insp-tab {
+  appearance: none; border: 0; border-bottom: 2px solid transparent; background: transparent; color: #94a3b8;
+  padding: 8px 6px; font: 700 11.5px/1.2 system-ui, sans-serif; cursor: pointer; letter-spacing: 0.3px;
+}
+.eo-insp-tab[aria-selected="true"] { color: #f8fafc; border-bottom-color: #38bdf8; background: rgba(56, 189, 248, 0.08); }
+.eo-insp-pane[hidden] { display: none !important; }
+.eo-insp-live { margin-top: 8px; padding: 7px 9px; border-radius: 6px; background: rgba(15, 23, 42, 0.9); border: 1px solid rgba(148, 163, 184, 0.25); border-left-width: 3px; }
+.eo-insp-live .v { font: 700 17px/1.1 ui-monospace, Menlo, monospace; color: #f8fafc; }
+.eo-insp-live .s { font: 700 10px/1 ui-monospace, Menlo, monospace; margin-left: 6px; }
+.eo-insp-live .d { font-size: 10.5px; color: #94a3b8; margin-top: 3px; }
+.eo-insp-live .n { font: 700 9.5px/1.2 ui-monospace, Menlo, monospace; color: #e8d3a3; margin-top: 4px; }
 body.eo-diag-open .eo-insp { top: 186px; }
 .eo-insp * { box-sizing: border-box; }
 .eo-insp-hdr {
@@ -264,7 +291,7 @@ export function createInspectionWorkspace(
         </div>
         <button type="button" class="eo-insp-iconbtn" data-act="close" title="Close inspection workspace (Esc)">✕</button>
       </div>
-      <span class="eo-insp-pill">Illustrative Prototype Specifications · No Live Telemetry in Phase 3</span>
+      <span class="eo-insp-pill">Illustrative Prototype · Simulated Telemetry — Not Live Data</span>
     </div>
 
     <div class="eo-insp-controls">
@@ -292,7 +319,14 @@ export function createInspectionWorkspace(
       </div>
     </div>
 
-    <div class="eo-insp-body">
+    <div class="eo-insp-tabs" role="tablist" data-slot="tabs">
+      <button type="button" class="eo-insp-tab" role="tab" data-tab="equipment">Equipment</button>
+      <button type="button" class="eo-insp-tab" role="tab" data-tab="telemetry">Telemetry (Simulated)</button>
+    </div>
+
+    <div class="eo-insp-body eo-insp-pane" data-pane="telemetry" hidden></div>
+
+    <div class="eo-insp-body eo-insp-pane" data-pane="equipment">
       <div class="eo-insp-card" data-slot="detail-card"></div>
 
       <div class="eo-insp-card">
@@ -306,7 +340,7 @@ export function createInspectionWorkspace(
       <div class="eo-insp-card">
         <div class="eo-insp-sec-hdr">
           <span>Spatial Sensor Anchors (${sensors.length})</span>
-          <span>Phase 4 Ready</span>
+          <span>Simulated values</span>
         </div>
         <div class="eo-insp-items" data-slot="sensor-list"></div>
       </div>
@@ -354,7 +388,7 @@ export function createInspectionWorkspace(
     const b = document.createElement('button');
     b.type = 'button';
     b.className = 'eo-insp-item';
-    b.innerHTML = `<span><b>${s.id}</b> · ${s.typeLabel}</span><span class="eo-insp-tag">${s.unit}</span>`;
+    b.innerHTML = `<span><b>${s.id}</b> · ${s.typeLabel}</span><span class="eo-insp-tag" data-live="${s.id}">${s.unit}</span>`;
     b.addEventListener('click', () => store.selectSensor(s.id));
     sensorList.appendChild(b);
     sensorBtnMap.set(s.id, b);
@@ -409,8 +443,12 @@ export function createInspectionWorkspace(
         <div class="eo-insp-detail-p"><b>Associated Component:</b> ${hostComp ? `${hostComp.name} (<code>${hostComp.id}</code>)` : selectedSensor.componentId}</div>
         <div class="eo-insp-detail-p"><b>Mounting:</b> ${selectedSensor.location.mountingDescription}</div>
         <div class="eo-insp-detail-p"><b>Measurement Purpose:</b> ${selectedSensor.measurementPurpose}</div>
-        <div class="eo-insp-phase4">Simulated telemetry · Illustrative sensor location only</div>
+        <div class="eo-insp-live" data-slot="sensor-live"></div>
+        <button type="button" class="eo-insp-btn" data-act="open-telemetry" style="margin-top:7px;width:100%">Open telemetry history</button>
+        <div class="eo-insp-phase4">Illustrative sensor location only</div>
       `;
+      detailCard.querySelector('[data-act="open-telemetry"]')?.addEventListener('click', () => setTab('telemetry'));
+      renderLiveTelemetry();
       return;
     }
 
@@ -456,6 +494,7 @@ export function createInspectionWorkspace(
 
   function render(state: EquipmentInspectionState): void {
     root.classList.toggle('open', state.workspaceOpen);
+    dashboard?.setActive(state.workspaceOpen && tab === 'telemetry');
     if (!state.workspaceOpen) return;
 
     for (const mb of modeButtons) {
@@ -482,13 +521,80 @@ export function createInspectionWorkspace(
     renderDetailCard(state);
   }
 
+  // ---- telemetry: tab, dashboard and live values in the equipment pane
+  const telemetry = options.telemetry ?? null;
+  const tabButtons = [...root.querySelectorAll<HTMLButtonElement>('[data-tab]')];
+  const panes = [...root.querySelectorAll<HTMLElement>('[data-pane]')];
+  let tab: WorkspaceTab = 'equipment';
+  let initialized = false;
+  const dashboard: TelemetryDashboardController | null = telemetry
+    ? createTelemetryDashboard({
+        container: root.querySelector<HTMLElement>('[data-pane="telemetry"]')!,
+        service: telemetry.service,
+        control: telemetry.control,
+        store,
+      })
+    : null;
+  if (!telemetry) root.querySelector<HTMLElement>('[data-slot="tabs"]')!.hidden = true;
+
+  function setTab(next: WorkspaceTab): void {
+    if (next === 'telemetry' && !dashboard) return;
+    tab = next;
+    for (const b of tabButtons) b.setAttribute('aria-selected', String(b.dataset.tab === tab));
+    for (const p of panes) p.hidden = p.dataset.pane !== tab;
+    root.classList.toggle('wide', tab === 'telemetry');
+    dashboard?.setActive(store.getState().workspaceOpen && tab === 'telemetry');
+    if (tab === 'equipment') renderLiveTelemetry();
+    if (initialized) options.onTabChange?.(tab);
+  }
+  for (const b of tabButtons) b.addEventListener('click', () => setTab(b.dataset.tab as WorkspaceTab));
+
+  function renderLiveTelemetry(): void {
+    if (!telemetry) return;
+    for (const s of sensors) {
+      const tag = sensorList.querySelector<HTMLElement>(`[data-live="${s.id}"]`);
+      if (!tag) continue;
+      const d = describeReading(s, telemetry.service.getSnapshot(s.id));
+      const text = d.availability === 'available' ? `${d.primary} ${s.unit}` : d.stateLabel;
+      if (tag.textContent !== text) tag.textContent = text;
+      tag.style.color = AVAILABILITY_STYLE[d.availability].color;
+    }
+    const live = detailCard.querySelector<HTMLElement>('[data-slot="sensor-live"]');
+    const sensor = store.getSelectedSensor();
+    if (!live || !sensor) return;
+    const d = describeReading(sensor, telemetry.service.getSnapshot(sensor.id));
+    const style = AVAILABILITY_STYLE[d.availability];
+    live.style.borderLeftColor = style.color;
+    live.innerHTML = `<div><span class="v">${d.primary}</span> <span style="color:#94a3b8">${sensor.unit}</span><span class="s" style="color:${style.color}">${style.glyph} ${d.stateLabel}</span></div>
+      <div class="d">${d.detail}</div><div class="d">Trend (15 min): ${d.trendText}</div>
+      <div class="n">${SIMULATED_TELEMETRY_NOTICE}</div>`;
+  }
+
+  let liveTimer: ReturnType<typeof setTimeout> | null = null;
+  const unsubTelemetry = telemetry
+    ? telemetry.service.subscribe(() => {
+        if (liveTimer !== null || !store.getState().workspaceOpen || tab !== 'equipment') return;
+        liveTimer = setTimeout(() => {
+          liveTimer = null;
+          renderLiveTelemetry();
+        }, TELEMETRY_UI_REFRESH.desktopDashboardMinIntervalMs);
+      })
+    : () => {};
+
   const unsub = store.subscribe(render);
+  setTab('equipment');
+  initialized = true;
   render(store.getState());
 
   return {
     element: root,
+    getTab: () => tab,
+    setTab,
     dispose() {
       unsub();
+      unsubTelemetry();
+      if (liveTimer !== null) clearTimeout(liveTimer);
+      dashboard?.dispose();
       root.remove();
       styleEl.remove();
     },

@@ -2,8 +2,10 @@
  * Spatial 3D markers for P-101:
  * 1. Equipment overhead locator badge (`P-101 · Crude Transfer Pump`).
  * 2. Five spatial sensor anchor markers + leader lines (`TT-101A-BDE`, `VT-101A-BDE`,
- *    `PT-101A-SUC`, `PT-101A-DIS`, `FT-101A-DIS`) — neutral technical instrumentation
- *    styling, zero fabricated readings, zero green "healthy" dots.
+ *    `PT-101A-SUC`, `PT-101A-DIS`, `FT-101A-DIS`) showing the simulated value, unit, data
+ *    availability and trend. Neutral styling: availability describes the data, never the
+ *    equipment condition. Badge textures are redrawn only when their content changes and at most
+ *    every TELEMETRY_UI_REFRESH.markerBadgeMinIntervalMs.
  * 3. Floating 3D component name tag above the currently hovered or selected part.
  */
 
@@ -11,7 +13,10 @@ import * as THREE from 'three';
 import type { SensorDefinition } from '../domain/telemetry';
 import type { EquipmentInspectionState } from '../domain/twin';
 import type { IAssetCatalogProvider } from '../providers/contracts';
+import { TELEMETRY_UI_REFRESH } from '../services/telemetryConfig';
+import type { TelemetryService } from '../services/telemetryService';
 import type { TwinStore } from '../services/twinStore';
+import { AVAILABILITY_STYLE, describeReading, type ReadingDisplay } from '../ui/telemetryFormat';
 import type { InteractiveAssetRig, PickTargetMetadata } from './interactiveAssetRig';
 
 interface SensorVisualNode {
@@ -24,6 +29,7 @@ interface SensorVisualNode {
   readonly badgeCanvas: HTMLCanvasElement;
   readonly badgeTexture: THREE.CanvasTexture;
   lastStateKey: string;
+  reading: ReadingDisplay | null;
 }
 
 export interface SpatialMarkersOptions {
@@ -32,6 +38,7 @@ export interface SpatialMarkersOptions {
   readonly store: TwinStore;
   readonly rig: InteractiveAssetRig;
   readonly p101WorldPos: THREE.Vector3;
+  readonly telemetry?: TelemetryService | null;
 }
 
 export class SpatialMarkers {
@@ -40,6 +47,12 @@ export class SpatialMarkers {
   private readonly catalog: IAssetCatalogProvider;
   private readonly store: TwinStore;
   private readonly rig: InteractiveAssetRig;
+  private readonly telemetry: TelemetryService | null;
+  private readonly unsubTelemetry: () => void;
+  private telemetryDirty = true;
+  private lastTelemetryRefreshMs = Number.NEGATIVE_INFINITY;
+  /** Number of badge texture uploads (diagnostics: verifies textures are not redrawn every frame). */
+  public badgeRedraws = 0;
 
   private readonly locatorMesh: THREE.Mesh;
   private readonly componentLabelMesh: THREE.Mesh;
@@ -58,6 +71,12 @@ export class SpatialMarkers {
     this.catalog = options.catalog;
     this.store = options.store;
     this.rig = options.rig;
+    this.telemetry = options.telemetry ?? null;
+    this.unsubTelemetry = this.telemetry
+      ? this.telemetry.subscribe(() => {
+          this.telemetryDirty = true;
+        })
+      : () => {};
 
     this.group.name = 'P101_SpatialMarkers';
     options.scene.add(this.group);
@@ -125,6 +144,7 @@ export class SpatialMarkers {
   }
 
   public dispose(): void {
+    this.unsubTelemetry();
     this.group.removeFromParent();
     this.sphereGeo.dispose();
     this.mountMatNormal.dispose();
@@ -244,39 +264,81 @@ export class SpatialMarkers {
       badgeCanvas,
       badgeTexture,
       lastStateKey: '',
+      reading: null,
     };
     this.drawSensorBadge(node, false, false);
     return node;
   }
 
   private drawSensorBadge(node: SensorVisualNode, isSelected: boolean, isHovered: boolean): void {
-    const key = `${isSelected ? 'S' : ''}:${isHovered ? 'H' : ''}`;
+    const r = node.reading;
+    const key = `${isSelected ? 'S' : ''}:${isHovered ? 'H' : ''}:${r ? `${r.primary}|${r.availability}|${r.trend}|${isSelected ? r.detail : ''}` : '-'}`;
     if (node.lastStateKey === key) return;
     node.lastStateKey = key;
+    this.badgeRedraws++;
 
+    const W = 448;
+    const H = 144;
     const ctx = node.badgeCanvas.getContext('2d')!;
-    ctx.clearRect(0, 0, 448, 144);
+    const avail = r ? AVAILABILITY_STYLE[r.availability] : null;
+    ctx.clearRect(0, 0, W, H);
     ctx.fillStyle = isSelected ? 'rgba(28, 22, 10, 0.95)' : 'rgba(11, 20, 32, 0.93)';
-    ctx.fillRect(0, 0, 448, 144);
+    ctx.fillRect(0, 0, W, H);
 
-    ctx.strokeStyle = isSelected ? '#f59e0b' : isHovered ? '#7dd3fc' : '#38bdf8';
+    ctx.strokeStyle = isSelected ? '#f59e0b' : isHovered ? '#7dd3fc' : (avail?.color ?? '#38bdf8');
     ctx.lineWidth = isSelected ? 7 : 5;
-    ctx.strokeRect(3, 3, 442, 138);
+    ctx.setLineDash(!isSelected && avail?.dashed ? [14, 9] : []);
+    ctx.strokeRect(3, 3, W - 6, H - 6);
+    ctx.setLineDash([]);
 
-    // Neutral technical sensor category pill (never green status dot!)
-    ctx.fillStyle = isSelected ? '#f59e0b' : '#38bdf8';
-    ctx.font = 'bold 25px ui-monospace, Menlo, monospace';
-    ctx.fillText(`${node.sensor.id}  [${node.sensor.unit}]`, 18, 44);
+    ctx.textBaseline = 'alphabetic';
+    ctx.fillStyle = isSelected ? '#f59e0b' : '#7dd3fc';
+    ctx.font = 'bold 22px ui-monospace, Menlo, monospace';
+    ctx.fillText(`${node.sensor.shortLabel} · ${node.sensor.id}`, 18, 36);
 
-    ctx.fillStyle = '#f1f5f9';
-    ctx.font = 'bold 26px system-ui, sans-serif';
-    ctx.fillText(node.sensor.typeLabel, 18, 84);
+    if (!r) {
+      ctx.fillStyle = '#f1f5f9';
+      ctx.font = 'bold 26px system-ui, sans-serif';
+      ctx.fillText(node.sensor.typeLabel, 18, 82);
+      ctx.fillStyle = '#94a3b8';
+      ctx.font = '20px system-ui, sans-serif';
+      ctx.fillText(`Unit ${node.sensor.unit} · illustrative placement`, 18, 120);
+    } else {
+      const available = r.availability === 'available';
+      ctx.fillStyle = available ? '#f8fafc' : '#8a96a3';
+      ctx.font = 'bold 44px ui-monospace, Menlo, monospace';
+      ctx.fillText(r.primary, 18, 88);
+      const vw = ctx.measureText(r.primary).width;
+      ctx.fillStyle = '#94a3b8';
+      ctx.font = '22px system-ui, sans-serif';
+      ctx.fillText(node.sensor.unit, 18 + vw + 10, 88);
+      ctx.font = 'bold 24px system-ui, sans-serif';
+      ctx.fillStyle = '#cbd5e1';
+      ctx.textAlign = 'right';
+      ctx.fillText(r.trendText, W - 18, 88);
+      ctx.textAlign = 'left';
 
-    ctx.fillStyle = '#94a3b8';
-    ctx.font = '21px system-ui, sans-serif';
-    ctx.fillText('Simulated telemetry', 18, 120);
+      ctx.font = 'bold 19px ui-monospace, Menlo, monospace';
+      ctx.fillStyle = avail!.color;
+      const stateText = `${avail!.glyph} ${r.stateLabel}`;
+      ctx.fillText(stateText, 18, 124);
+      ctx.fillStyle = '#e8d3a3';
+      ctx.textAlign = 'right';
+      ctx.fillText('SIMULATED', W - 18, 124);
+      ctx.textAlign = 'left';
+    }
 
     node.badgeTexture.needsUpdate = true;
+  }
+
+  /** Refresh cached display text from telemetry; throttled and only when telemetry changed. */
+  private refreshTelemetryText(): void {
+    if (!this.telemetry || !this.telemetryDirty) return;
+    const now = performance.now();
+    if (now - this.lastTelemetryRefreshMs < TELEMETRY_UI_REFRESH.markerBadgeMinIntervalMs) return;
+    this.lastTelemetryRefreshMs = now;
+    this.telemetryDirty = false;
+    for (const n of this.sensorNodes) n.reading = describeReading(n.sensor, this.telemetry.getSnapshot(n.sensor.id));
   }
 
   private updateSensorMarkers(state: EquipmentInspectionState, viewerPos: THREE.Vector3): void {
@@ -286,6 +348,7 @@ export class SpatialMarkers {
       return;
     }
 
+    this.refreshTelemetryText();
     const poses = new Map(this.rig.getSensorWorldPoses().map((p) => [p.sensorId, p]));
     for (const n of this.sensorNodes) {
       const pose = poses.get(n.sensor.id);
