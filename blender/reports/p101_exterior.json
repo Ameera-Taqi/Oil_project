@@ -1,6 +1,6 @@
 {
   "glb": "public/assets/models/p101_exterior.glb",
-  "glb_bytes": 2285812,
+  "glb_bytes": 2283232,
   "glb_mb": 2.18,
   "triangles_total": 7120,
   "objects": {
@@ -8,8 +8,7 @@
       "triangles": 608,
       "materials": [
         "M_PaintTeal",
-        "M_SteelDark",
-        "M_PolishedSteel"
+        "M_SteelDark"
       ]
     },
     "CMP_electric_motor": {
@@ -30,8 +29,7 @@
       "triangles": 972,
       "materials": [
         "M_SteelDark",
-        "M_PaintGrey",
-        "M_PolishedSteel"
+        "M_PaintGrey"
       ]
     },
     "CMP_pump_casing": {
@@ -44,8 +42,7 @@
     "CMP_seal_flush_piping": {
       "triangles": 320,
       "materials": [
-        "M_PolishedSteel",
-        "M_SteelDark"
+        "M_PolishedSteel"
       ]
     },
     "CMP_suction_spool": {

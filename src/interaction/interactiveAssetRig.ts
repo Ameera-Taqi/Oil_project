@@ -401,7 +401,7 @@ export class InteractiveAssetRig {
       obj.traverse((child) => {
         if (!(child as THREE.Mesh).isMesh) return;
         const m = child as THREE.Mesh;
-        m.castShadow = true;
+        m.castShadow = tier === 'exterior' && comp.code !== 'seal_flush_piping';
         m.receiveShadow = true;
         const pickMeta: PickTargetMetadata = {
           kind: 'component',

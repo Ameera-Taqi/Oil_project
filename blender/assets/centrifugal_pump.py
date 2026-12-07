@@ -231,7 +231,7 @@ def build_exterior_components(m, col):
 
     objs = []
 
-    # 1. CMP_baseplate (2 primitives: teal, chrome/steel -> 2: teal + steel, nameplate chrome = 3 or 2)
+    # 1. CMP_baseplate (2 primitives: teal, steel)
     for sy in (-0.31, 0.31):
         geo.channel(f'bp_ch_{sy}', (-2.02, sy, 0.27), (0.98, sy, 0.27), 0.14, 0.065, 0.012, teal, bevel=0.0)
     for cx in (-1.96, -1.25, -0.52, 0.20, 0.92):
@@ -246,9 +246,9 @@ def build_exterior_components(m, col):
         for sy in (-0.34, 0.34):
             geo.tube(f'bp_anc_{ax}_{sy}', (ax, sy, CONC_TOP), (ax, sy, 0.305), 0.015, steel, segments=6, smooth=False)
     geo.tube('bp_drain', (0.88, -0.34, 0.25), (0.88, -0.42, 0.25), 0.018, steel, segments=6)
-    # Engraved stainless Equipment Identification Plate facing operator aisle (-Y)
-    geo.box('bp_tag_back', (0.32, 0.014, 0.088), (-0.48, -0.348, 0.275), steel, bevel=0.0)
-    geo.box('bp_tag_face', (0.29, 0.008, 0.072), (-0.48, -0.355, 0.275), chrome, bevel=0.0)
+    # Engraved Equipment Identification Plate facing operator aisle (-Y)
+    geo.box('bp_tag_back', (0.32, 0.014, 0.088), (-0.48, -0.348, 0.275), teal, bevel=0.0)
+    geo.box('bp_tag_face', (0.29, 0.008, 0.072), (-0.48, -0.355, 0.275), steel, bevel=0.0)
     objs.append(_merge_component('CMP_baseplate', 'baseplate', 'exterior', (-0.52, 0.0, 0.28), col))
 
     # 2. CMP_electric_motor (2 primitives: blue, steel) -----------------------
@@ -317,15 +317,15 @@ def build_exterior_components(m, col):
     for sy in (-0.21, 0.21):
         geo.tube(f'bh_fbolt_{sy}', (-0.20, sy, PAD_TOP), (-0.20, sy, PAD_TOP + 0.05),
                  0.011, steel, segments=6, smooth=False)
-    # Oil sight glass + top breather + DE sensor bosses (TT-101A-BDE & VT-101A-BDE)
-    geo.tube('bh_sg_bezel', (-0.17, -0.152, MZ - 0.02), (-0.17, -0.174, MZ - 0.02), 0.028, chrome, segments=10)
-    geo.disc('bh_sg_lens', (-0.17, -0.176, MZ - 0.02), 0.019, 0.006, steel, axis='Y', segments=10, bevel=0.0)
+    # Oil sight glass + top breather + DE sensor bosses (2 primitives total: grey + steel)
+    geo.tube('bh_sg_bezel', (-0.17, -0.152, MZ - 0.02), (-0.17, -0.174, MZ - 0.02), 0.028, steel, segments=10)
+    geo.disc('bh_sg_lens', (-0.17, -0.176, MZ - 0.02), 0.019, 0.006, grey, axis='Y', segments=10, bevel=0.0)
     geo.tube('bh_br_stem', (-0.20, 0.0, MZ + 0.152), (-0.20, 0.0, MZ + 0.205), 0.016, steel, segments=6)
-    geo.disc('bh_br_cap', (-0.20, 0.0, MZ + 0.215), 0.028, 0.024, chrome, axis='Z', segments=10, bevel=0.0)
-    geo.tube('bh_sns_tt_boss', (-0.09, 0.0, MZ + 0.16), (-0.09, 0.0, 0.935), 0.022, steel, segments=8)
-    geo.tube('bh_sns_tt_hex', (-0.09, 0.0, 0.935), (-0.09, 0.0, 0.965), 0.016, chrome, segments=6, smooth=False)
-    geo.tube('bh_sns_vt_pad', (-0.09, -0.162, MZ), (-0.09, -0.192, MZ), 0.024, steel, segments=8)
-    geo.tube('bh_sns_vt_stud', (-0.09, -0.192, MZ), (-0.09, -0.215, MZ), 0.015, chrome, segments=6, smooth=False)
+    geo.disc('bh_br_cap', (-0.20, 0.0, MZ + 0.215), 0.028, 0.024, steel, axis='Z', segments=10, bevel=0.0)
+    geo.tube('bh_sns_tt_boss', (-0.09, 0.0, MZ + 0.16), (-0.09, 0.0, 0.935), 0.022, grey, segments=8)
+    geo.tube('bh_sns_tt_hex', (-0.09, 0.0, 0.935), (-0.09, 0.0, 0.965), 0.016, steel, segments=6, smooth=False)
+    geo.tube('bh_sns_vt_pad', (-0.09, -0.162, MZ), (-0.09, -0.192, MZ), 0.024, grey, segments=8)
+    geo.tube('bh_sns_vt_stud', (-0.09, -0.192, MZ), (-0.09, -0.215, MZ), 0.015, steel, segments=6, smooth=False)
     objs.append(_merge_component('CMP_bearing_housing', 'bearing_housing', 'exterior', (-0.16, 0.0, MZ), col))
 
     # 5. CMP_pump_casing (2 primitives: teal, steel) --------------------------
@@ -357,7 +357,7 @@ def build_exterior_components(m, col):
     geo.tube('pc_drain', (0.20, -0.06, MZ - 0.26), (0.20, -0.06, MZ - 0.31), 0.018, steel, segments=6, smooth=False)
     objs.append(_merge_component('CMP_pump_casing', 'pump_casing', 'exterior', (0.22, 0.0, MZ), col))
 
-    # 6. CMP_seal_flush_piping (2 primitives: chrome, steel) ------------------
+    # 6. CMP_seal_flush_piping (1 primitive: chrome stainless) ----------------
     flush_pts = [
         V((0.14, -0.10, 1.03)),
         V((0.14, -0.25, 1.03)),
@@ -366,11 +366,11 @@ def build_exterior_components(m, col):
         V((0.05, -0.145, 0.81)),
     ]
     geo.polyline('sf_line', flush_pts, 0.010, chrome, segments=6, flanges=False)
-    geo.tube('sf_union', (0.09, -0.25, 0.97), (0.12, -0.25, 1.005), 0.022, steel, segments=6)
-    geo.box('sf_nv_body', (0.032, 0.032, 0.045), (0.055, -0.25, 0.87), steel, bevel=0.0)
+    geo.tube('sf_union', (0.09, -0.25, 0.97), (0.12, -0.25, 1.005), 0.022, chrome, segments=6)
+    geo.box('sf_nv_body', (0.032, 0.032, 0.045), (0.055, -0.25, 0.87), chrome, bevel=0.0)
     geo.tube('sf_nv_handle', (0.055, -0.27, 0.87), (0.055, -0.305, 0.87), 0.006, chrome, segments=6)
-    geo.tube('sf_boss_dis', (0.14, -0.095, 1.03), (0.14, -0.125, 1.03), 0.018, steel, segments=6, smooth=False)
-    geo.tube('sf_boss_seal', (0.05, -0.135, 0.81), (0.05, -0.165, 0.81), 0.018, steel, segments=6, smooth=False)
+    geo.tube('sf_boss_dis', (0.14, -0.095, 1.03), (0.14, -0.125, 1.03), 0.018, chrome, segments=6, smooth=False)
+    geo.tube('sf_boss_seal', (0.05, -0.135, 0.81), (0.05, -0.165, 0.81), 0.018, chrome, segments=6, smooth=False)
     objs.append(_merge_component('CMP_seal_flush_piping', 'seal_flush_piping', 'exterior', (0.09, -0.21, 0.92), col))
 
     # 7. CMP_suction_spool (3 primitives: grey, steel, yellow) ----------------

@@ -5,7 +5,7 @@
   "zone": "GC-1",
   "exterior": {
     "glb": "public/assets/models/p101_exterior.glb",
-    "glb_bytes": 2285812,
+    "glb_bytes": 2283232,
     "glb_mb": 2.18,
     "triangles_total": 7120,
     "objects": {
@@ -13,8 +13,7 @@
         "triangles": 608,
         "materials": [
           "M_PaintTeal",
-          "M_SteelDark",
-          "M_PolishedSteel"
+          "M_SteelDark"
         ]
       },
       "CMP_electric_motor": {
@@ -35,8 +34,7 @@
         "triangles": 972,
         "materials": [
           "M_SteelDark",
-          "M_PaintGrey",
-          "M_PolishedSteel"
+          "M_PaintGrey"
         ]
       },
       "CMP_pump_casing": {
@@ -49,8 +47,7 @@
       "CMP_seal_flush_piping": {
         "triangles": 320,
         "materials": [
-          "M_PolishedSteel",
-          "M_SteelDark"
+          "M_PolishedSteel"
         ]
       },
       "CMP_suction_spool": {
@@ -168,7 +165,7 @@
   },
   "internals": {
     "glb": "public/assets/models/p101_internals.glb",
-    "glb_bytes": 652716,
+    "glb_bytes": 652756,
     "glb_mb": 0.62,
     "triangles_total": 9544,
     "objects": {
@@ -340,6 +337,15 @@
       ]
     }
   ],
-  "previews": [],
-  "build_seconds": 7.0
+  "previews": [
+    "blender/previews/centrifugal_pump/01_assembled_complete.png",
+    "blender/previews/centrifugal_pump/02_front_suction_view.png",
+    "blender/previews/centrifugal_pump/03_side_elevation.png",
+    "blender/previews/centrifugal_pump/04_rear_motor_view.png",
+    "blender/previews/centrifugal_pump/05_isometric_view.png",
+    "blender/previews/centrifugal_pump/06_internal_assembly.png",
+    "blender/previews/centrifugal_pump/07_exploded_view.png",
+    "blender/previews/centrifugal_pump/08_sensor_anchors.png"
+  ],
+  "build_seconds": 7.5
 }
