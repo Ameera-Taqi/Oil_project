@@ -295,10 +295,23 @@ def manifold(m):
 
 
 def pump_skid(m):
-    """Twin crude transfer pump skid (electric motor, coupling guard, end-suction pump)."""
+    """Twin crude transfer pump skid: Standby Pump B (y = +0.7) is baked into the static kit;
+    Duty Pump A bay (y = -0.7) provides concrete foundation, local control station, and exact
+    flanged suction/discharge header tie-ins for the interactive P-101 Digital Twin rig."""
     grey, s, teal, yellow = m['paint_grey'], m['steel'], m['paint_teal'], m['paint_yellow']
     geo.box('ps_base', (5.4, 2.8, 0.2), (0, 0, 0.1), m['concrete'], bevel=0.03)
     for y in (-0.7, 0.7):
+        # Local start/stop control station pedestals serve both Pump A (P-101) and Standby Pump B
+        geo.box(f'ps_lcs{y}', (0.12, 0.3, 0.4), (-2.4, y + 0.45 * (1 if y > 0 else -1), 1.1), m['paint_white'],
+                bevel=0.02)
+        geo.tube(f'ps_lcsp{y}', (-2.4, y + 0.45 * (1 if y > 0 else -1), 0.2),
+                 (-2.4, y + 0.45 * (1 if y > 0 else -1), 0.9), 0.03, m['galvanized'], segments=6)
+        if y < 0:
+            # Duty Pump A (P-101) is mounted independently as an interactive Digital Twin rig;
+            # provide clean mating header flanges at its exact suction and discharge tie-in points.
+            _flange_pair('ps_p101_suct_tie', V((1.82, y, 0.72)), V((1, 0, 0)), 0.125, m)
+            _flange_pair('ps_p101_dis_tie', V((0.14, 0.0, 1.65)), V((0, 1, 0)), 0.095, m)
+            continue
         geo.box(f'ps_plate{y}', (3.4, 0.62, 0.14), (-0.3, y, 0.27), teal, bevel=0.012)
         mz = 0.72
         geo.tube(f'ps_motor{y}', (-1.9, y, mz), (-0.75, y, mz), 0.27, grey, segments=24)
@@ -319,10 +332,6 @@ def pump_skid(m):
         geo.polyline(f'ps_dis{y}', [V((0.14, y, mz + 0.3)), V((0.14, y, 1.65)), V((0.14, 0, 1.65))], 0.09, grey,
                      segments=12)
         _valve_inline(f'ps_dv{y}', V((0.14, y, 1.0)), V((0.14, y, 1.35)), 0.09, m, wheel_up=False)
-        geo.box(f'ps_lcs{y}', (0.12, 0.3, 0.4), (-2.4, y + 0.45 * (1 if y > 0 else -1), 1.1), m['paint_white'],
-                bevel=0.02)
-        geo.tube(f'ps_lcsp{y}', (-2.4, y + 0.45 * (1 if y > 0 else -1), 0.2),
-                 (-2.4, y + 0.45 * (1 if y > 0 else -1), 0.9), 0.03, m['galvanized'], segments=6)
     geo.polyline('ps_sh', [V((1.8, -0.7, 0.72)), V((2.15, -0.7, 0.72)), V((2.15, 0.7, 0.72)), V((1.8, 0.7, 0.72))],
                  0.13, grey, segments=14)
     suct = [V((2.15, 0, 0.72)), V((2.75, 0, 0.72)), V((2.75, 0, FLOW_Z + 0.05)), V((3.1, 0, FLOW_Z + 0.05))]
@@ -331,7 +340,13 @@ def pump_skid(m):
     geo.polyline('ps_dout', dis, 0.11, grey, segments=14)
     for x in (-1.0, -2.6):
         geo.box(f'ps_dsup{x}', (0.12, 0.12, 1.5), (x, 0, 0.9), m['galvanized'], bevel=0.01)
-    return {'suction': list(suct[-1]), 'discharge': list(dis[-1])}
+    return {
+        'suction': list(suct[-1]),
+        'discharge': list(dis[-1]),
+        'p101_origin': [0.0, -0.7, 0.0],
+        'p101_suction_tie': [1.8, -0.7, 0.72],
+        'p101_discharge_tie': [0.14, 0.0, 1.65],
+    }
 
 
 def elec_skid(m):

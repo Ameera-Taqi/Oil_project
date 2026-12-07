@@ -224,3 +224,38 @@ describe('Phase 3.1 — TwinStore Selection, Mode, Sensor & Lazy-Load Transition
     expect(store.getState().selection.sensorId).toBeNull();
   });
 });
+
+function readGlbJsonChunk(relPath: string): { nodes?: Array<{ name?: string; extras?: Record<string, unknown> }> } {
+  const buf = readFileSync(resolve(process.cwd(), relPath));
+  expect(buf.toString('ascii', 0, 4)).toBe('glTF');
+  const jsonChunkLen = buf.readUInt32LE(12);
+  const jsonChunkType = buf.readUInt32LE(16);
+  expect(jsonChunkType).toBe(0x4e4f534a); // 'JSON'
+  return JSON.parse(buf.toString('utf8', 20, 20 + jsonChunkLen));
+}
+
+describe('Phase 3.2 — Exported GLB Binary Node & Sensor Anchor Verification', () => {
+  it('verifies p101_exterior.glb and p101_internals.glb contain every required CMP_* node and SNS_* anchor', () => {
+    const extGltf = readGlbJsonChunk('public/assets/models/p101_exterior.glb');
+    const intGltf = readGlbJsonChunk('public/assets/models/p101_internals.glb');
+
+    const extNames = (extGltf.nodes ?? []).map((n) => n.name ?? '').filter(Boolean);
+    const intNames = (intGltf.nodes ?? []).map((n) => n.name ?? '').filter(Boolean);
+
+    const exteriorNodeNames = extNames.filter((n) => n.startsWith('CMP_'));
+    const anchorIds = extNames.filter((n) => n.startsWith('SNS_'));
+    const internalNodeNames = intNames.filter((n) => n.startsWith('CMP_'));
+
+    expect(exteriorNodeNames.length).toBe(8);
+    expect(anchorIds.length).toBe(5);
+    expect(internalNodeNames.length).toBe(6);
+
+    const issues = validateCatalogManifest(createStaticAssetCatalogProvider(), {
+      assetId: 'P-101',
+      exteriorNodeNames,
+      internalNodeNames,
+      anchorIds,
+    });
+    expect(issues).toEqual([]);
+  });
+});

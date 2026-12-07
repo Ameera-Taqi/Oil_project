@@ -110,6 +110,7 @@ def industrial_library(tex_dir, quality='high'):
         'steel': pbr('M_SteelDark', steel),
         'concrete': pbr('M_Concrete', conc, normal_strength=0.8),
         'chrome': pbr('M_PolishedSteel', None, color=(0.75, 0.75, 0.74), roughness=0.18, metallic=1.0),
+        'bronze': pbr('M_Bronze', None, color=(0.74, 0.50, 0.22), roughness=0.26, metallic=1.0),
         'rubber': pbr('M_Rubber', None, color=(0.04, 0.04, 0.04), roughness=0.75, metallic=0.0),
     }
 

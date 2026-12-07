@@ -1,0 +1,92 @@
+{
+  "glb": "public/assets/models/p101_internals.glb",
+  "glb_bytes": 652716,
+  "glb_mb": 0.62,
+  "triangles_total": 9544,
+  "objects": {
+    "CMP_coupling": {
+      "triangles": 1616,
+      "materials": [
+        "M_SteelDark",
+        "M_PolishedSteel",
+        "M_Bronze"
+      ]
+    },
+    "CMP_bearing_nde": {
+      "triangles": 2992,
+      "materials": [
+        "M_SteelDark",
+        "M_PolishedSteel",
+        "M_Bronze"
+      ]
+    },
+    "CMP_shaft": {
+      "triangles": 608,
+      "materials": [
+        "M_PolishedSteel",
+        "M_SteelDark",
+        "M_Bronze"
+      ]
+    },
+    "CMP_bearing_de": {
+      "triangles": 1696,
+      "materials": [
+        "M_SteelDark",
+        "M_PolishedSteel",
+        "M_Bronze"
+      ]
+    },
+    "CMP_mechanical_seal": {
+      "triangles": 1108,
+      "materials": [
+        "M_PolishedSteel",
+        "M_SteelDark",
+        "M_Bronze",
+        "M_Rubber"
+      ]
+    },
+    "CMP_impeller": {
+      "triangles": 1524,
+      "materials": [
+        "M_Bronze",
+        "M_SteelDark"
+      ]
+    }
+  },
+  "material_count": 4,
+  "materials": [
+    "M_Bronze",
+    "M_PolishedSteel",
+    "M_Rubber",
+    "M_SteelDark"
+  ],
+  "textures": {
+    "steel_dark_color": [
+      256,
+      256
+    ],
+    "steel_dark_orm": [
+      256,
+      256
+    ],
+    "steel_dark_normal": [
+      256,
+      256
+    ]
+  },
+  "texture_count": 3,
+  "asset_id": "P-101",
+  "tier": "internal",
+  "components": [
+    "CMP_coupling",
+    "CMP_bearing_nde",
+    "CMP_shaft",
+    "CMP_bearing_de",
+    "CMP_mechanical_seal",
+    "CMP_impeller"
+  ],
+  "vertex_ao_baked": true,
+  "draco": true,
+  "ktx2": true,
+  "blend": "blender/source/p101_internals.blend"
+}

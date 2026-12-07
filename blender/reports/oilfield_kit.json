@@ -1,8 +1,8 @@
 {
   "glb": "public/assets/models/oilfield_kit.glb",
-  "glb_bytes": 6534944,
-  "glb_mb": 6.23,
-  "triangles_total": 87141,
+  "glb_bytes": 6513988,
+  "glb_mb": 6.21,
+  "triangles_total": 85233,
   "objects": {
     "PJ_Static": {
       "triangles": 14940,
@@ -102,16 +102,16 @@
       ]
     },
     "Kit_PumpSkid": {
-      "triangles": 5696,
+      "triangles": 3788,
       "materials": [
         "M_Concrete",
+        "M_PaintWhite",
+        "M_Galvanized",
+        "M_SteelDark",
         "M_PaintTeal",
         "M_PaintGrey",
         "M_PaintYellow",
-        "M_SteelDark",
-        "M_PolishedSteel",
-        "M_PaintWhite",
-        "M_Galvanized"
+        "M_PolishedSteel"
       ]
     },
     "Kit_ElecSkid": {
@@ -519,7 +519,7 @@
       }
     },
     "Kit_PumpSkid": {
-      "triangles": 5696,
+      "triangles": 3788,
       "anchors": {
         "suction": [
           3.1,
@@ -530,6 +530,21 @@
           -3.2,
           0.0,
           0.38
+        ],
+        "p101_origin": [
+          0.0,
+          -0.7,
+          0.0
+        ],
+        "p101_suction_tie": [
+          1.8,
+          -0.7,
+          0.72
+        ],
+        "p101_discharge_tie": [
+          0.14,
+          0.0,
+          1.65
         ]
       }
     },
@@ -627,25 +642,7 @@
   "vertex_ao_baked": true,
   "draco": true,
   "ktx2": true,
-  "previews": [
-    "blender/previews/oilfield_kit/pumpjack.png",
-    "blender/previews/oilfield_kit/tank.png",
-    "blender/previews/oilfield_kit/separator.png",
-    "blender/previews/oilfield_kit/wellhead.png",
-    "blender/previews/oilfield_kit/manifold.png",
-    "blender/previews/oilfield_kit/pumpskid.png",
-    "blender/previews/oilfield_kit/elecskid.png",
-    "blender/previews/oilfield_kit/flarestack.png",
-    "blender/previews/oilfield_kit/cabin.png",
-    "blender/previews/oilfield_kit/carport.png",
-    "blender/previews/oilfield_kit/pickup.png",
-    "blender/previews/oilfield_kit/barrier.png",
-    "blender/previews/oilfield_kit/sleeper.png",
-    "blender/previews/oilfield_kit/rackt.png",
-    "blender/previews/oilfield_kit/gatevalve.png",
-    "blender/previews/oilfield_kit/drums.png",
-    "blender/previews/oilfield_kit/cone.png"
-  ],
-  "build_seconds": 48.8,
+  "previews": [],
+  "build_seconds": 22.0,
   "blend": "blender/source/oilfield_kit.blend"
 }

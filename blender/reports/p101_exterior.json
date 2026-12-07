@@ -1,0 +1,163 @@
+{
+  "glb": "public/assets/models/p101_exterior.glb",
+  "glb_bytes": 2285812,
+  "glb_mb": 2.18,
+  "triangles_total": 7120,
+  "objects": {
+    "CMP_baseplate": {
+      "triangles": 608,
+      "materials": [
+        "M_PaintTeal",
+        "M_SteelDark",
+        "M_PolishedSteel"
+      ]
+    },
+    "CMP_electric_motor": {
+      "triangles": 1128,
+      "materials": [
+        "M_PaintBlue",
+        "M_SteelDark"
+      ]
+    },
+    "CMP_coupling_guard": {
+      "triangles": 528,
+      "materials": [
+        "M_PaintYellow",
+        "M_SteelDark"
+      ]
+    },
+    "CMP_bearing_housing": {
+      "triangles": 972,
+      "materials": [
+        "M_SteelDark",
+        "M_PaintGrey",
+        "M_PolishedSteel"
+      ]
+    },
+    "CMP_pump_casing": {
+      "triangles": 1540,
+      "materials": [
+        "M_PaintTeal",
+        "M_SteelDark"
+      ]
+    },
+    "CMP_seal_flush_piping": {
+      "triangles": 320,
+      "materials": [
+        "M_PolishedSteel",
+        "M_SteelDark"
+      ]
+    },
+    "CMP_suction_spool": {
+      "triangles": 880,
+      "materials": [
+        "M_SteelDark",
+        "M_PaintGrey",
+        "M_PaintYellow"
+      ]
+    },
+    "CMP_discharge_spool": {
+      "triangles": 1144,
+      "materials": [
+        "M_SteelDark",
+        "M_PaintGrey",
+        "M_PaintYellow"
+      ]
+    }
+  },
+  "material_count": 6,
+  "materials": [
+    "M_PaintBlue",
+    "M_PaintGrey",
+    "M_PaintTeal",
+    "M_PaintYellow",
+    "M_PolishedSteel",
+    "M_SteelDark"
+  ],
+  "textures": {
+    "paint_teal_color": [
+      512,
+      512
+    ],
+    "paint_teal_orm": [
+      512,
+      512
+    ],
+    "paint_teal_normal": [
+      512,
+      512
+    ],
+    "steel_dark_color": [
+      256,
+      256
+    ],
+    "steel_dark_orm": [
+      256,
+      256
+    ],
+    "steel_dark_normal": [
+      256,
+      256
+    ],
+    "paint_blue_color": [
+      512,
+      512
+    ],
+    "paint_blue_orm": [
+      512,
+      512
+    ],
+    "paint_blue_normal": [
+      512,
+      512
+    ],
+    "paint_yellow_color": [
+      512,
+      512
+    ],
+    "paint_yellow_orm": [
+      512,
+      512
+    ],
+    "paint_yellow_normal": [
+      512,
+      512
+    ],
+    "paint_grey_color": [
+      256,
+      256
+    ],
+    "paint_grey_orm": [
+      256,
+      256
+    ],
+    "paint_grey_normal": [
+      256,
+      256
+    ]
+  },
+  "texture_count": 15,
+  "asset_id": "P-101",
+  "tier": "exterior",
+  "components": [
+    "CMP_baseplate",
+    "CMP_electric_motor",
+    "CMP_coupling_guard",
+    "CMP_bearing_housing",
+    "CMP_pump_casing",
+    "CMP_seal_flush_piping",
+    "CMP_suction_spool",
+    "CMP_discharge_spool"
+  ],
+  "sensor_anchors": [
+    "SNS_temp_bearing_de",
+    "SNS_vib_bearing_de",
+    "SNS_pressure_suction",
+    "SNS_pressure_discharge",
+    "SNS_flow_discharge"
+  ],
+  "vertex_ao_baked": true,
+  "draco": true,
+  "ktx2": true,
+  "blend": "blender/source/p101_exterior.blend"
+}

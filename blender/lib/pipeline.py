@@ -185,7 +185,7 @@ def optimize_glb(path, root, draco=True):
         print('[optimize] gltf-transform not found (run npm install); keeping raw export')
         return False
     tmp = path + '.tmp.glb'
-    steps = [[cli, 'prune', path, tmp]]
+    steps = [[cli, 'prune', '--keep-leaves', path, tmp]]
     steps.append([cli, 'draco', tmp, path] if draco else [cli, 'copy', tmp, path])
     for cmd in steps:
         res = subprocess.run(cmd, capture_output=True, text=True)

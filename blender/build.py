@@ -31,6 +31,7 @@ ASSETS = {
     'pumpjack': 'assets.pumpjack',
     'oilfield_kit': 'assets.oilfield_kit',
     'desert_textures': 'assets.desert_textures',
+    'centrifugal_pump': 'assets.centrifugal_pump',
 }
 
 
@@ -65,6 +66,9 @@ def build_one(asset, args):
     pipeline.reset_scene(mod.NAME)
     materials._cache.clear()
     ctx = Ctx(asset, args.quality)
+    if hasattr(mod, 'build_custom'):
+        mod.build_custom(ctx, args)
+        return
     result = mod.build(ctx)
 
     if getattr(mod, 'TEXTURE_ONLY', False):

@@ -51,7 +51,7 @@ export const P101_COMPONENTS: ReadonlyArray<AssetComponent> = [
     visualBinding: {
       glbNodeName: 'CMP_baseplate',
       tier: 'exterior',
-      explodeVector: { x: 0, y: -0.28, z: 0 },
+      explodeVector: { x: 0, y: -0.32, z: 0 },
     },
     inspectionConsiderations: [
       'Check foundation anchor bolts, grout contact, and baseplate levelling shims for looseness or corrosion.',
@@ -117,7 +117,7 @@ export const P101_COMPONENTS: ReadonlyArray<AssetComponent> = [
     visualBinding: {
       glbNodeName: 'CMP_bearing_housing',
       tier: 'exterior',
-      explodeVector: { x: 0.16, y: 0, z: 0 },
+      explodeVector: { x: 0.22, y: 0, z: 0 },
       cutawayShell: true,
     },
     inspectionConsiderations: [
@@ -140,7 +140,7 @@ export const P101_COMPONENTS: ReadonlyArray<AssetComponent> = [
     visualBinding: {
       glbNodeName: 'CMP_pump_casing',
       tier: 'exterior',
-      explodeVector: { x: 1.44, y: 0, z: 0 },
+      explodeVector: { x: 1.62, y: 0, z: 0 },
       cutawayShell: true,
     },
     inspectionConsiderations: [
@@ -163,7 +163,7 @@ export const P101_COMPONENTS: ReadonlyArray<AssetComponent> = [
     visualBinding: {
       glbNodeName: 'CMP_seal_flush_piping',
       tier: 'exterior',
-      explodeVector: { x: 1.12, y: 0.44, z: 0.16 },
+      explodeVector: { x: 1.24, y: 0.48, z: 0.18 },
     },
     inspectionConsiderations: [
       'Inspect tubing compression/flanged fittings and orifice union for plugging or vibration fatigue cracks.',
@@ -184,7 +184,7 @@ export const P101_COMPONENTS: ReadonlyArray<AssetComponent> = [
     visualBinding: {
       glbNodeName: 'CMP_suction_spool',
       tier: 'exterior',
-      explodeVector: { x: 1.82, y: 0, z: 0 },
+      explodeVector: { x: 1.96, y: 0, z: 0 },
     },
     inspectionConsiderations: [
       'Verify suction gate valve stem condition, packing gland tightness, and handwheel accessibility.',
@@ -205,7 +205,7 @@ export const P101_COMPONENTS: ReadonlyArray<AssetComponent> = [
     visualBinding: {
       glbNodeName: 'CMP_discharge_spool',
       tier: 'exterior',
-      explodeVector: { x: 1.44, y: 0.56, z: 0 },
+      explodeVector: { x: 1.62, y: 0.58, z: 0 },
     },
     inspectionConsiderations: [
       'Inspect discharge flange bolting, valve stem packing, and overhead header support clearance.',
@@ -291,7 +291,7 @@ export const P101_COMPONENTS: ReadonlyArray<AssetComponent> = [
     visualBinding: {
       glbNodeName: 'CMP_bearing_de',
       tier: 'internal',
-      explodeVector: { x: 0.44, y: 0, z: 0 },
+      explodeVector: { x: 0.56, y: 0, z: 0 },
     },
     inspectionConsiderations: [
       'Primary physical verification target when elevated DE bearing temperature or radial vibration is observed.',
@@ -312,7 +312,7 @@ export const P101_COMPONENTS: ReadonlyArray<AssetComponent> = [
     visualBinding: {
       glbNodeName: 'CMP_mechanical_seal',
       tier: 'internal',
-      explodeVector: { x: 0.72, y: 0, z: 0 },
+      explodeVector: { x: 0.82, y: 0, z: 0 },
     },
     inspectionConsiderations: [
       'Inspect seal gland atmospheric drain port for weeping, coking, or light-hydrocarbon vapour tracks.',
@@ -333,7 +333,7 @@ export const P101_COMPONENTS: ReadonlyArray<AssetComponent> = [
     visualBinding: {
       glbNodeName: 'CMP_impeller',
       tier: 'internal',
-      explodeVector: { x: 1.04, y: 0, z: 0 },
+      explodeVector: { x: 1.12, y: 0, z: 0 },
     },
     inspectionConsiderations: [
       'Inspect suction eye and vane tips for cavitation pitting, sand erosion, or lodged scale/debris.',
@@ -418,7 +418,7 @@ export const P101_SENSORS: ReadonlyArray<SensorDefinition> = [
     isIllustrativePlacement: true,
     location: {
       anchorId: 'SNS_pressure_discharge',
-      localPosition: { x: 0.08, y: 1.16, z: 0.14 },
+      localPosition: { x: 0.14, y: 1.18, z: 0.14 },
       outwardNormal: { x: 0, y: 0, z: 1 },
       markerOffset: { x: 0.16, y: 0.14, z: 0.34 },
       mountingDescription: 'Discharge riser pressure tap between the volute outlet flange and the discharge isolation valve.',
