@@ -56,7 +56,13 @@ interface MaterialVariants {
   readonly selected: THREE.MeshStandardMaterial;
   readonly ghost: THREE.MeshStandardMaterial;
   readonly cutaway: THREE.MeshStandardMaterial;
+  /** Potential inspection area indicated by an alert (below selection / hover). */
+  readonly inspection: THREE.MeshStandardMaterial;
+  /** Component that hosts the triggering sensor measurement. */
+  readonly measured: THREE.MeshStandardMaterial;
 }
+
+export type InspectionHighlightRole = 'measured' | 'potential' | 'none';
 
 const TEXTURE_SLOTS = [
   'map',
@@ -110,6 +116,8 @@ export class InteractiveAssetRig {
   private internalsLoadMs = 0;
   private validationIssues: ReadonlyArray<ManifestValidationIssue> = [];
   private unsubscribeStore: (() => void) | null = null;
+  /** Component → inspection highlight role for the currently selected alert (selection still wins). */
+  private inspectionRoles = new Map<string, InspectionHighlightRole>();
 
   constructor(options: InteractiveAssetRigOptions) {
     this.renderer = options.renderer;
@@ -301,6 +309,16 @@ export class InteractiveAssetRig {
     return out;
   }
 
+  /**
+   * Highlight components related to a selected alert.
+   * Priority: selected > hover > measured > potential inspection area > mode materials.
+   * Does not mutate shared kit materials.
+   */
+  public setInspectionHighlights(roles: ReadonlyMap<string, InspectionHighlightRole> | null): void {
+    this.inspectionRoles = roles ? new Map(roles) : new Map();
+    if (this.exteriorLoaded) this.applyVisualState(this.store.getState());
+  }
+
   /** Verifies that zero component transforms have drifted when returned to 0.0. */
   public maxReplicaRestDrift(): number {
     let maxErr = 0;
@@ -450,8 +468,16 @@ export class InteractiveAssetRig {
     cutaway.clippingPlanes = [this.cutawayPlane];
     cutaway.clipShadows = true;
 
-    this.ownedMaterials.push(hover, selected, ghost, cutaway);
-    const pack: MaterialVariants = { base: baseMat, hover, selected, ghost, cutaway };
+    const inspection = std.clone();
+    inspection.emissive = new THREE.Color(0xc2410c);
+    inspection.emissiveIntensity = 0.28;
+
+    const measured = std.clone();
+    measured.emissive = new THREE.Color(0x0ea5e9);
+    measured.emissiveIntensity = 0.34;
+
+    this.ownedMaterials.push(hover, selected, ghost, cutaway, inspection, measured);
+    const pack: MaterialVariants = { base: baseMat, hover, selected, ghost, cutaway, inspection, measured };
     this.variantCache.set(baseMat, pack);
     return pack;
   }
@@ -498,6 +524,7 @@ export class InteractiveAssetRig {
       const isHovered =
         !isExploded && !isSelected && state.selection.hoveredComponentId === entry.component.id;
       const isShell = Boolean(entry.component.visualBinding.cutawayShell);
+      const inspRole = this.inspectionRoles.get(entry.component.id) ?? 'none';
 
       for (const mesh of entry.meshes) {
         const orig = entry.originalMaterials.get(mesh)!;
@@ -505,6 +532,8 @@ export class InteractiveAssetRig {
           const v = this.getVariants(m);
           if (isSelected) return v.selected;
           if (isHovered) return v.hover;
+          if (inspRole === 'measured') return v.measured;
+          if (inspRole === 'potential') return v.inspection;
           if (isInternal && internalsReady && isShell) return v.ghost;
           if (isCutaway && internalsReady && isShell) return v.cutaway;
           return v.base;
@@ -531,12 +560,15 @@ export class InteractiveAssetRig {
         entry.node.visible = entry.component.tier === 'exterior' || internalsReady;
         const isSelected = state.selection.componentId === entry.component.id;
         const isHovered = !isSelected && state.selection.hoveredComponentId === entry.component.id;
+        const inspRole = this.inspectionRoles.get(entry.component.id) ?? 'none';
         for (const mesh of entry.meshes) {
           const orig = entry.originalMaterials.get(mesh)!;
           mesh.material = this.mapMaterial(orig, (m) => {
             const v = this.getVariants(m);
             if (isSelected) return v.selected;
             if (isHovered) return v.hover;
+            if (inspRole === 'measured') return v.measured;
+            if (inspRole === 'potential') return v.inspection;
             return v.base;
           });
         }

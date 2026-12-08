@@ -7,15 +7,20 @@
  * interactive component/sensor manifests.
  */
 
+import type { Alert } from '../domain/alerts';
 import type { EquipmentInspectionState, InspectionMode } from '../domain/twin';
 import type { IAssetCatalogProvider, ISimulationControlPort } from '../providers/contracts';
+import type { ConditionMonitoringEngine } from '../services/conditionMonitoringEngine';
 import { TELEMETRY_UI_REFRESH } from '../services/telemetryConfig';
 import type { TelemetryService } from '../services/telemetryService';
 import type { TwinStore } from '../services/twinStore';
+import { createAlertCenter, type AlertCenterController } from './alertCenter';
+import { ILLUSTRATIVE_LIMITS_NOTICE, RULE_BASED_INDICATION_NOTICE, SEVERITY_STYLE, severityBadgeText } from './conditionFormat';
+import { createRuleConfigPanel, type RuleConfigPanelController } from './ruleConfigPanel';
 import { createTelemetryDashboard, type TelemetryDashboardController } from './telemetryDashboard';
 import { AVAILABILITY_STYLE, SIMULATED_TELEMETRY_NOTICE, describeReading } from './telemetryFormat';
 
-export type WorkspaceTab = 'equipment' | 'telemetry';
+export type WorkspaceTab = 'equipment' | 'telemetry' | 'alerts' | 'rules';
 
 export interface InspectionWorkspaceOptions {
   readonly catalog: IAssetCatalogProvider;
@@ -25,6 +30,8 @@ export interface InspectionWorkspaceOptions {
     readonly service: TelemetryService;
     readonly control: ISimulationControlPort | null;
   } | null;
+  readonly monitoring?: ConditionMonitoringEngine | null;
+  readonly onLocateAlert?: (alert: Alert) => void;
   readonly onTabChange?: (tab: WorkspaceTab) => void;
 }
 
@@ -59,7 +66,15 @@ const WORKSPACE_CSS = `
 .eo-insp.open { display: flex; }
 .eo-insp.wide { width: 452px; }
 .eo-insp.wide .eo-insp-controls { display: none; }
-.eo-insp-tabs { display: grid; grid-template-columns: 1fr 1fr; gap: 0; border-bottom: 1px solid rgba(148, 163, 184, 0.16); flex: none; }
+.eo-insp-tabs { display: grid; grid-template-columns: repeat(4, 1fr); gap: 0; border-bottom: 1px solid rgba(148, 163, 184, 0.16); flex: none; }
+.eo-insp-condition {
+  margin: 0 14px 0; padding: 8px 9px; border-radius: 7px; border: 1px solid rgba(148,163,184,0.22); border-left-width: 3px;
+  background: rgba(15, 23, 42, 0.9); flex: none;
+}
+.eo-insp-condition .row { display: flex; justify-content: space-between; align-items: baseline; gap: 6px; }
+.eo-insp-condition .sev { font: 700 13px/1.2 system-ui, sans-serif; }
+.eo-insp-condition .meta { font-size: 10.5px; color: #94a3b8; margin-top: 3px; }
+.eo-insp-condition .disc { font: 700 9.5px/1.2 ui-monospace, Menlo, monospace; color: #e8d3a3; margin-top: 4px; }
 .eo-insp-tab {
   appearance: none; border: 0; border-bottom: 2px solid transparent; background: transparent; color: #94a3b8;
   padding: 8px 6px; font: 700 11.5px/1.2 system-ui, sans-serif; cursor: pointer; letter-spacing: 0.3px;
@@ -319,12 +334,18 @@ export function createInspectionWorkspace(
       </div>
     </div>
 
+    <div class="eo-insp-condition" data-slot="condition" hidden></div>
+
     <div class="eo-insp-tabs" role="tablist" data-slot="tabs">
       <button type="button" class="eo-insp-tab" role="tab" data-tab="equipment">Equipment</button>
-      <button type="button" class="eo-insp-tab" role="tab" data-tab="telemetry">Telemetry (Simulated)</button>
+      <button type="button" class="eo-insp-tab" role="tab" data-tab="telemetry">Telemetry</button>
+      <button type="button" class="eo-insp-tab" role="tab" data-tab="alerts">Alerts</button>
+      <button type="button" class="eo-insp-tab" role="tab" data-tab="rules">Rules</button>
     </div>
 
     <div class="eo-insp-body eo-insp-pane" data-pane="telemetry" hidden></div>
+    <div class="eo-insp-body eo-insp-pane" data-pane="alerts" hidden></div>
+    <div class="eo-insp-body eo-insp-pane" data-pane="rules" hidden></div>
 
     <div class="eo-insp-body eo-insp-pane" data-pane="equipment">
       <div class="eo-insp-card" data-slot="detail-card"></div>
@@ -495,6 +516,8 @@ export function createInspectionWorkspace(
   function render(state: EquipmentInspectionState): void {
     root.classList.toggle('open', state.workspaceOpen);
     dashboard?.setActive(state.workspaceOpen && tab === 'telemetry');
+    alertCenter?.setActive(state.workspaceOpen && tab === 'alerts');
+    rulePanel?.setActive(state.workspaceOpen && tab === 'rules');
     if (!state.workspaceOpen) return;
 
     for (const mb of modeButtons) {
@@ -521,8 +544,10 @@ export function createInspectionWorkspace(
     renderDetailCard(state);
   }
 
-  // ---- telemetry: tab, dashboard and live values in the equipment pane
+  // ---- telemetry / monitoring tabs
   const telemetry = options.telemetry ?? null;
+  const monitoring = options.monitoring ?? null;
+  const conditionEl = root.querySelector<HTMLElement>('[data-slot="condition"]')!;
   const tabButtons = [...root.querySelectorAll<HTMLButtonElement>('[data-tab]')];
   const panes = [...root.querySelectorAll<HTMLElement>('[data-pane]')];
   let tab: WorkspaceTab = 'equipment';
@@ -533,21 +558,67 @@ export function createInspectionWorkspace(
         service: telemetry.service,
         control: telemetry.control,
         store,
+        monitoring,
       })
     : null;
-  if (!telemetry) root.querySelector<HTMLElement>('[data-slot="tabs"]')!.hidden = true;
+  const alertCenter: AlertCenterController | null = monitoring
+    ? createAlertCenter({
+        container: root.querySelector<HTMLElement>('[data-pane="alerts"]')!,
+        engine: monitoring,
+        onLocate: (alert) => options.onLocateAlert?.(alert),
+      })
+    : null;
+  const rulePanel: RuleConfigPanelController | null = monitoring
+    ? createRuleConfigPanel({
+        container: root.querySelector<HTMLElement>('[data-pane="rules"]')!,
+        engine: monitoring,
+      })
+    : null;
+  if (!telemetry) {
+    for (const b of tabButtons) if (b.dataset.tab !== 'equipment') b.hidden = true;
+  } else if (!monitoring) {
+    for (const b of tabButtons) if (b.dataset.tab === 'alerts' || b.dataset.tab === 'rules') b.hidden = true;
+  }
 
   function setTab(next: WorkspaceTab): void {
     if (next === 'telemetry' && !dashboard) return;
+    if ((next === 'alerts' || next === 'rules') && !monitoring) return;
     tab = next;
     for (const b of tabButtons) b.setAttribute('aria-selected', String(b.dataset.tab === tab));
     for (const p of panes) p.hidden = p.dataset.pane !== tab;
-    root.classList.toggle('wide', tab === 'telemetry');
-    dashboard?.setActive(store.getState().workspaceOpen && tab === 'telemetry');
+    root.classList.toggle('wide', tab === 'telemetry' || tab === 'alerts' || tab === 'rules');
+    const open = store.getState().workspaceOpen;
+    dashboard?.setActive(open && tab === 'telemetry');
+    alertCenter?.setActive(open && tab === 'alerts');
+    rulePanel?.setActive(open && tab === 'rules');
     if (tab === 'equipment') renderLiveTelemetry();
     if (initialized) options.onTabChange?.(tab);
   }
   for (const b of tabButtons) b.addEventListener('click', () => setTab(b.dataset.tab as WorkspaceTab));
+
+  function renderConditionOverview(): void {
+    if (!monitoring) {
+      conditionEl.hidden = true;
+      return;
+    }
+    const asset = monitoring.getState().asset;
+    if (!asset) {
+      conditionEl.hidden = true;
+      return;
+    }
+    conditionEl.hidden = false;
+    const st = SEVERITY_STYLE[asset.overallSeverity];
+    conditionEl.style.borderLeftColor = st.color;
+    conditionEl.innerHTML = `
+      <div class="row">
+        <span class="sev" style="color:${st.color}">${severityBadgeText(asset.overallSeverity)}</span>
+        <span style="font:700 10px/1 ui-monospace,Menlo,monospace;color:#94a3b8">${asset.configVersion}</span>
+      </div>
+      <div class="meta">${asset.summary}</div>
+      <div class="meta">${asset.activeAlertCount} open · ${asset.unacknowledgedAlertCount} unacked · ${asset.pendingAlertCount} pending · coverage ${asset.coverage.evaluatedSensors}/${asset.coverage.configuredSensors}${asset.limitedCoverage ? ' · limited' : ''}</div>
+      <div class="disc">${RULE_BASED_INDICATION_NOTICE}</div>
+      <div class="disc">${ILLUSTRATIVE_LIMITS_NOTICE}</div>`;
+  }
 
   function renderLiveTelemetry(): void {
     if (!telemetry) return;
@@ -555,36 +626,51 @@ export function createInspectionWorkspace(
       const tag = sensorList.querySelector<HTMLElement>(`[data-live="${s.id}"]`);
       if (!tag) continue;
       const d = describeReading(s, telemetry.service.getSnapshot(s.id));
-      const text = d.availability === 'available' ? `${d.primary} ${s.unit}` : d.stateLabel;
+      const cond = monitoring?.getState().sensors.get(s.id);
+      const text =
+        d.availability === 'available'
+          ? `${d.primary} ${s.unit}${cond ? ` · ${SEVERITY_STYLE[cond.severity].icon}` : ''}`
+          : d.stateLabel;
       if (tag.textContent !== text) tag.textContent = text;
-      tag.style.color = AVAILABILITY_STYLE[d.availability].color;
+      tag.style.color = cond ? SEVERITY_STYLE[cond.severity].color : AVAILABILITY_STYLE[d.availability].color;
+      tag.title = `${s.id}${cond ? ` · ${cond.severity}` : ''}`;
     }
     const live = detailCard.querySelector<HTMLElement>('[data-slot="sensor-live"]');
     const sensor = store.getSelectedSensor();
     if (!live || !sensor) return;
     const d = describeReading(sensor, telemetry.service.getSnapshot(sensor.id));
     const style = AVAILABILITY_STYLE[d.availability];
-    live.style.borderLeftColor = style.color;
-    live.innerHTML = `<div><span class="v">${d.primary}</span> <span style="color:#94a3b8">${sensor.unit}</span><span class="s" style="color:${style.color}">${style.glyph} ${d.stateLabel}</span></div>
+    const cond = monitoring?.getState().sensors.get(sensor.id);
+    const cs = cond ? SEVERITY_STYLE[cond.severity] : null;
+    live.style.borderLeftColor = cs?.color ?? style.color;
+    live.innerHTML = `<div><span class="v">${d.primary}</span> <span style="color:#94a3b8">${sensor.unit}</span><span class="s" style="color:${style.color}">${style.glyph} ${d.stateLabel}</span>${
+      cs ? `<span class="s" style="color:${cs.color}">${severityBadgeText(cond!.severity)}</span>` : ''
+    }</div>
       <div class="d">${d.detail}</div><div class="d">Trend (15 min): ${d.trendText}</div>
+      ${cond ? `<div class="d">Condition: ${cond.status}${cond.unverified ? ' · unverified' : ''}${cond.thresholdText ? ` · ${cond.thresholdText}` : ''}</div>` : ''}
       <div class="n">${SIMULATED_TELEMETRY_NOTICE}</div>`;
   }
 
   let liveTimer: ReturnType<typeof setTimeout> | null = null;
-  const unsubTelemetry = telemetry
-    ? telemetry.service.subscribe(() => {
-        if (liveTimer !== null || !store.getState().workspaceOpen || tab !== 'equipment') return;
-        liveTimer = setTimeout(() => {
-          liveTimer = null;
-          renderLiveTelemetry();
-        }, TELEMETRY_UI_REFRESH.desktopDashboardMinIntervalMs);
-      })
-    : () => {};
+  const scheduleLive = () => {
+    if (liveTimer !== null || !store.getState().workspaceOpen) return;
+    liveTimer = setTimeout(() => {
+      liveTimer = null;
+      renderConditionOverview();
+      if (tab === 'equipment') renderLiveTelemetry();
+    }, TELEMETRY_UI_REFRESH.desktopDashboardMinIntervalMs);
+  };
+  const unsubTelemetry = telemetry ? telemetry.service.subscribe(scheduleLive) : () => {};
+  const unsubMonitoring = monitoring ? monitoring.subscribe(scheduleLive) : () => {};
 
-  const unsub = store.subscribe(render);
+  const unsub = store.subscribe((state) => {
+    render(state);
+    renderConditionOverview();
+  });
   setTab('equipment');
   initialized = true;
   render(store.getState());
+  renderConditionOverview();
 
   return {
     element: root,
@@ -593,8 +679,11 @@ export function createInspectionWorkspace(
     dispose() {
       unsub();
       unsubTelemetry();
+      unsubMonitoring();
       if (liveTimer !== null) clearTimeout(liveTimer);
       dashboard?.dispose();
+      alertCenter?.dispose();
+      rulePanel?.dispose();
       root.remove();
       styleEl.remove();
     },

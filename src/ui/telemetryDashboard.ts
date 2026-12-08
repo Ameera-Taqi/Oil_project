@@ -7,9 +7,12 @@
 
 import type { SensorDefinition, SimulationClockState } from '../domain/telemetry';
 import type { ISimulationControlPort } from '../providers/contracts';
+import type { ConditionMonitoringEngine } from '../services/conditionMonitoringEngine';
 import { TELEMETRY_UI_REFRESH } from '../services/telemetryConfig';
 import type { TelemetryService } from '../services/telemetryService';
 import type { TwinStore } from '../services/twinStore';
+import { ILLUSTRATIVE_LIMITS_NOTICE, SEVERITY_STYLE, severityBadgeText } from './conditionFormat';
+import { alertMarkersFor, thresholdLinesFor } from './monitoringChartSupport';
 import { drawTelemetryChart, nearestPoint, type ChartLayout } from './telemetryChartRenderer';
 import {
   AVAILABILITY_DESCRIPTION,
@@ -28,6 +31,7 @@ export interface TelemetryDashboardOptions {
   readonly service: TelemetryService;
   readonly control: ISimulationControlPort | null;
   readonly store: TwinStore;
+  readonly monitoring?: ConditionMonitoringEngine | null;
 }
 
 export interface TelemetryDashboardController {
@@ -62,14 +66,16 @@ const CSS = `
 .eo-tel-card:hover { background: rgba(30, 46, 68, 0.9); }
 .eo-tel-card.selected { outline: 1px solid #38bdf8; background: rgba(14, 116, 144, 0.22); }
 .eo-tel-card .row { display: flex; justify-content: space-between; align-items: baseline; gap: 6px; }
-.eo-tel-card .id { font: 700 10px/1.2 ui-monospace, Menlo, monospace; color: #94a3b8; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+.eo-tel-card .id { font: 700 10px/1.2 ui-monospace, Menlo, monospace; color: #94a3b8; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; flex: 1; }
 .eo-tel-card .val { font: 700 18px/1.1 ui-monospace, Menlo, monospace; color: #f8fafc; }
 .eo-tel-card .unit { font-size: 10.5px; color: #94a3b8; margin-left: 3px; }
 .eo-tel-card .state { font: 700 9.5px/1 ui-monospace, Menlo, monospace; padding: 2px 5px; border-radius: 4px; border: 1px solid; white-space: nowrap; }
 .eo-tel-card .state.dashed { border-style: dashed; }
+.eo-tel-card .cond { font: 700 9.5px/1 ui-monospace, Menlo, monospace; padding: 2px 5px; border-radius: 4px; border: 1px solid; white-space: nowrap; }
 .eo-tel-card .detail { color: #94a3b8; font-size: 10.5px; min-height: 2.6em; overflow-wrap: anywhere; }
 .eo-tel-card .trend { color: #cbd5e1; font-size: 10.5px; }
 .eo-tel-card.na .val { color: #8a96a3; }
+.eo-tel-limits { font-size: 10px; color: #e8d3a3; margin-top: 4px; }
 .eo-tel-chartcard { background: rgba(17, 27, 40, 0.86); border: 1px solid rgba(148,163,184,0.18); border-radius: 8px; padding: 8px 9px; }
 .eo-tel-chartcard canvas { width: 100%; height: 200px; display: block; border-radius: 5px; cursor: crosshair; }
 .eo-tel-windows { display: flex; gap: 4px; }
@@ -92,6 +98,7 @@ const CSS = `
 `;
 export function createTelemetryDashboard(o: TelemetryDashboardOptions): TelemetryDashboardController {
   const { container, service, control, store } = o;
+  const monitoring = o.monitoring ?? null;
   const sensors = service.sensors;
   const sensorIds = new Set(sensors.map((s) => s.id));
   let fallbackSensorId = sensors.find((s) => s.type === 'vibration')?.id ?? sensors[0]?.id ?? '';
@@ -116,7 +123,8 @@ export function createTelemetryDashboard(o: TelemetryDashboardOptions): Telemetr
       <div class="eo-insp-sec-hdr"><span data-slot="chart-title"></span><span class="eo-tel-windows" data-slot="windows"></span></div>
       <canvas data-slot="chart" aria-label="Sensor history chart"></canvas>
       <dl class="eo-tel-stats" data-slot="stats"></dl>
-      <div class="eo-tel-legend">Line: simulated measurement · Shaded: no data / disconnected (never bridged) · Band: illustrative reference range, not an engineering limit. Min / max / mean / rate use the last 15 min of valid 30 s history samples; the current reading may be newer.</div>
+      <div class="eo-tel-legend">Line: simulated measurement · Shaded: no data / disconnected (never bridged) · Band: illustrative reference range · Dashed coloured lines: illustrative monitoring limits (not engineering approved) · Markers: alert activation / recovery / evidence. Min / max / mean / rate use the last 15 min of valid 30 s history samples; the current reading may be newer.</div>
+      <div class="eo-tel-limits" data-slot="limits-note" hidden></div>
     </div>
     ${
       control
@@ -156,8 +164,10 @@ export function createTelemetryDashboard(o: TelemetryDashboardOptions): Telemetr
   // ---- sensor cards (built once, updated in place)
   interface CardRefs {
     root: HTMLButtonElement;
+    id: HTMLElement;
     val: HTMLElement;
     state: HTMLElement;
+    cond: HTMLElement;
     detail: HTMLElement;
     trend: HTMLElement;
   }
@@ -167,20 +177,25 @@ export function createTelemetryDashboard(o: TelemetryDashboardOptions): Telemetr
     b.type = 'button';
     b.className = 'eo-tel-card';
     b.dataset.sensor = s.id;
+    b.title = `${s.id} — ${s.label}`;
     b.innerHTML = `
-      <div class="row"><span class="id">${s.shortLabel} · ${s.id}</span><span class="state" data-r="state"></span></div>
-      <div class="row"><span><span class="val" data-r="val">—</span><span class="unit">${s.unit}</span></span><span class="trend" data-r="trend"></span></div>
-      <div class="detail" data-r="detail"></div>`;
+      <div class="row"><span class="id" title="${s.id}">${s.shortLabel} · ${s.id}</span><span class="cond" data-r="cond" hidden></span></div>
+      <div class="row"><span><span class="val" data-r="val">—</span><span class="unit">${s.unit}</span></span><span class="state" data-r="state"></span></div>
+      <div class="detail" data-r="detail"></div>
+      <div class="trend" data-r="trend"></div>`;
     b.addEventListener('click', () => store.selectSensor(s.id));
     cardsEl.appendChild(b);
     cards.set(s.id, {
       root: b,
+      id: b.querySelector('.id')!,
       val: b.querySelector('[data-r="val"]')!,
       state: b.querySelector('[data-r="state"]')!,
+      cond: b.querySelector('[data-r="cond"]')!,
       detail: b.querySelector('[data-r="detail"]')!,
       trend: b.querySelector('[data-r="trend"]')!,
     });
   }
+  const limitsNote = $('limits-note');
 
   for (const w of service.getChartWindows()) {
     const b = document.createElement('button');
@@ -262,6 +277,11 @@ export function createTelemetryDashboard(o: TelemetryDashboardOptions): Telemetr
       layout = null;
       return;
     }
+    const thRule = monitoring?.getThresholdRule(sensorId) ?? null;
+    const thresholds = thresholdLinesFor(thRule);
+    const markers = monitoring
+      ? alertMarkersFor(sensorId, monitoring.alerts.store.list(), series.windowStartMs, series.windowEndMs)
+      : [];
     layout = drawTelemetryChart(ctx, { x: 0, y: 0, w, h }, series, {
       decimals: sensor.displayDecimals,
       range: service.getOperatingRange(sensorId),
@@ -269,8 +289,17 @@ export function createTelemetryDashboard(o: TelemetryDashboardOptions): Telemetr
       fontPx: Math.round(10.5 * dpr),
       notice: SIMULATED_TELEMETRY_NOTICE,
       hoverX,
+      thresholds,
+      markers,
+      configVersion: thresholds.length > 0 ? (monitoring?.getConfiguration().version.version ?? null) : null,
     });
     canvas.title = hoverX !== null && layout ? describeHover(series, layout, hoverX, sensor) : '';
+    if (thresholds.length > 0) {
+      limitsNote.hidden = false;
+      setText(limitsNote, `${ILLUSTRATIVE_LIMITS_NOTICE} · ${monitoring?.getConfiguration().version.version ?? ''}`);
+    } else {
+      limitsNote.hidden = true;
+    }
   }
 
   function describeHover(series: NonNullable<ReturnType<TelemetryService['getHistorySeries']>>, l: ChartLayout, x: number, sensor: SensorDefinition): string {
@@ -310,6 +339,20 @@ export function createTelemetryDashboard(o: TelemetryDashboardOptions): Telemetr
       refs.root.classList.toggle('selected', s.id === selected);
       setText(refs.detail, d.detail);
       setText(refs.trend, d.trendText);
+      const cond = monitoring?.getState().sensors.get(s.id) ?? null;
+      if (cond) {
+        const cs = SEVERITY_STYLE[cond.severity];
+        refs.cond.hidden = false;
+        setText(refs.cond, severityBadgeText(cond.severity));
+        refs.cond.style.color = cs.color;
+        refs.cond.style.borderColor = cs.color;
+        refs.cond.style.background = cs.fill;
+        refs.cond.title = `${cond.status}${cond.unverified ? ' · unverified' : ''}`;
+        refs.root.style.boxShadow = cond.severity !== 'NORMAL' && cond.severity !== 'CANNOT_EVALUATE' ? `inset 0 0 0 1px ${cs.border}` : '';
+      } else {
+        refs.cond.hidden = true;
+        refs.root.style.boxShadow = '';
+      }
     }
 
     const sensor = sensors.find((s) => s.id === selected);
@@ -355,6 +398,7 @@ export function createTelemetryDashboard(o: TelemetryDashboardOptions): Telemetr
   }
 
   unsubs.push(service.subscribe(() => scheduleRender()));
+  if (monitoring) unsubs.push(monitoring.subscribe(() => scheduleRender()));
   unsubs.push(
     store.subscribe((s, prev) => {
       if (s.selection.sensorId !== prev.selection.sensorId) scheduleRender();

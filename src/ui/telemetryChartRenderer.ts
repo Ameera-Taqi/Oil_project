@@ -6,8 +6,10 @@
  * The illustrative reference band is drawn for context only and is labelled as such.
  */
 
+import type { ConditionSeverity } from '../domain/condition';
 import type { OperatingRange, TelemetryAvailability } from '../domain/telemetry';
 import type { SeriesPoint, TelemetrySeries } from '../services/telemetryDerivation';
+import { THRESHOLD_LINE_COLOR } from './conditionFormat';
 import { AVAILABILITY_STYLE, formatClock, formatValue } from './telemetryFormat';
 
 export interface ChartRect {
@@ -15,6 +17,19 @@ export interface ChartRect {
   readonly y: number;
   readonly w: number;
   readonly h: number;
+}
+
+export interface ChartThresholdLine {
+  readonly value: number;
+  readonly severity: 'MONITOR' | 'INSPECTION_REQUIRED' | 'CRITICAL';
+  readonly label: string;
+}
+
+export interface ChartAlertMarker {
+  readonly atMs: number;
+  readonly kind: 'activated' | 'resolved' | 'evidence';
+  readonly severity: ConditionSeverity;
+  readonly label: string;
 }
 
 export interface ChartOptions {
@@ -26,6 +41,12 @@ export interface ChartOptions {
   readonly notice: string | null;
   readonly hoverX?: number | null;
   readonly background?: string;
+  /** Illustrative monitoring limit lines (not drawn when empty). */
+  readonly thresholds?: ReadonlyArray<ChartThresholdLine>;
+  /** Alert activation / recovery / evidence timestamps within the chart window. */
+  readonly markers?: ReadonlyArray<ChartAlertMarker>;
+  /** Shown in the plot corner when thresholds are drawn. */
+  readonly configVersion?: string | null;
 }
 
 export interface ChartLayout {
@@ -42,7 +63,13 @@ const GAP_STYLE: Record<Exclude<SeriesPoint['status'], 'valid'>, { fill: string;
   invalid: { fill: 'rgba(180,140,240,0.20)', label: 'INVALID' },
 };
 
-export function computeChartLayout(rect: ChartRect, series: TelemetrySeries, range: OperatingRange | null, fontPx: number): ChartLayout {
+export function computeChartLayout(
+  rect: ChartRect,
+  series: TelemetrySeries,
+  range: OperatingRange | null,
+  fontPx: number,
+  thresholds?: ReadonlyArray<ChartThresholdLine>
+): ChartLayout {
   const left = Math.round(fontPx * 4.2);
   const bottom = Math.round(fontPx * 2.9);
   const top = Math.round(fontPx * 0.9);
@@ -58,6 +85,10 @@ export function computeChartLayout(rect: ChartRect, series: TelemetrySeries, ran
   if (range) {
     lo = Math.min(lo, range.low);
     hi = Math.max(hi, range.high);
+  }
+  if (thresholds) for (const th of thresholds) {
+    lo = Math.min(lo, th.value);
+    hi = Math.max(hi, th.value);
   }
   if (!Number.isFinite(lo) || !Number.isFinite(hi)) {
     lo = 0;
@@ -107,7 +138,7 @@ export function drawTelemetryChart(
   series: TelemetrySeries,
   o: ChartOptions
 ): ChartLayout {
-  const l = computeChartLayout(rect, series, o.range, o.fontPx);
+  const l = computeChartLayout(rect, series, o.range, o.fontPx, o.thresholds);
   const { plot } = l;
   const f = o.fontPx;
   const res = series.resolutionMs;
@@ -118,6 +149,32 @@ export function drawTelemetryChart(
   ctx.fillRect(rect.x, rect.y, rect.w, rect.h);
   ctx.font = `500 ${f}px Inter, system-ui, sans-serif`;
   ctx.textBaseline = 'middle';
+
+  // Illustrative monitoring threshold lines (drawn under the series).
+  if (o.thresholds && o.thresholds.length > 0) {
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(plot.x, plot.y, plot.w, plot.h);
+    ctx.clip();
+    for (const th of o.thresholds) {
+      const y = yOf(l, th.value);
+      ctx.strokeStyle = THRESHOLD_LINE_COLOR[th.severity];
+      ctx.lineWidth = Math.max(1, f * 0.1);
+      ctx.setLineDash([f * 0.55, f * 0.35]);
+      ctx.beginPath();
+      ctx.moveTo(plot.x, y);
+      ctx.lineTo(plot.x + plot.w, y);
+      ctx.stroke();
+      ctx.setLineDash([]);
+      ctx.fillStyle = THRESHOLD_LINE_COLOR[th.severity];
+      ctx.font = `600 ${Math.round(f * 0.72)}px Inter, system-ui, sans-serif`;
+      ctx.textAlign = 'right';
+      ctx.textBaseline = 'bottom';
+      ctx.fillText(th.label, plot.x + plot.w - 3, y - 2);
+    }
+    ctx.restore();
+    ctx.font = `500 ${f}px Inter, system-ui, sans-serif`;
+  }
 
   // Illustrative reference band.
   if (o.range) {
@@ -260,6 +317,53 @@ export function drawTelemetryChart(
     }
   }
   ctx.restore();
+
+  // Alert activation / recovery / evidence markers.
+  if (o.markers && o.markers.length > 0) {
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(plot.x, plot.y, plot.w, plot.h);
+    ctx.clip();
+    for (const m of o.markers) {
+      if (m.atMs < l.t0 || m.atMs > l.t1) continue;
+      const x = xOf(l, m.atMs);
+      const color =
+        m.severity === 'CRITICAL' ? '#f87171' : m.severity === 'INSPECTION_REQUIRED' ? '#fb923c' : m.severity === 'MONITOR' ? '#fbbf24' : '#94a3b8';
+      ctx.strokeStyle = color;
+      ctx.lineWidth = Math.max(1, f * 0.12);
+      ctx.setLineDash(m.kind === 'resolved' ? [f * 0.25, f * 0.25] : []);
+      ctx.beginPath();
+      ctx.moveTo(x, plot.y);
+      ctx.lineTo(x, plot.y + plot.h);
+      ctx.stroke();
+      ctx.setLineDash([]);
+      const tri = Math.max(4, f * 0.35);
+      ctx.fillStyle = color;
+      ctx.beginPath();
+      if (m.kind === 'activated') {
+        ctx.moveTo(x, plot.y + tri);
+        ctx.lineTo(x - tri * 0.7, plot.y);
+        ctx.lineTo(x + tri * 0.7, plot.y);
+      } else if (m.kind === 'resolved') {
+        ctx.moveTo(x, plot.y + plot.h - tri);
+        ctx.lineTo(x - tri * 0.7, plot.y + plot.h);
+        ctx.lineTo(x + tri * 0.7, plot.y + plot.h);
+      } else {
+        ctx.arc(x, plot.y + f * 0.55, Math.max(2, f * 0.18), 0, Math.PI * 2);
+      }
+      ctx.closePath();
+      ctx.fill();
+    }
+    ctx.restore();
+  }
+
+  if (o.configVersion) {
+    ctx.font = `600 ${Math.round(f * 0.7)}px Inter, system-ui, sans-serif`;
+    ctx.fillStyle = 'rgba(200,214,226,0.7)';
+    ctx.textAlign = 'right';
+    ctx.textBaseline = 'top';
+    ctx.fillText(`Limits: ${o.configVersion}`, plot.x + plot.w - 2, plot.y + 2);
+  }
 
   // Hover crosshair + tooltip.
   if (o.hoverX !== undefined && o.hoverX !== null) {

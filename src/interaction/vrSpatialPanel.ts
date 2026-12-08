@@ -14,11 +14,15 @@
  */
 
 import * as THREE from 'three';
+import type { Alert } from '../domain/alerts';
 import type { EquipmentInspectionState, InspectionMode } from '../domain/twin';
 import type { IAssetCatalogProvider, ISimulationControlPort } from '../providers/contracts';
+import type { ConditionMonitoringEngine } from '../services/conditionMonitoringEngine';
 import { TELEMETRY_UI_REFRESH } from '../services/telemetryConfig';
 import type { TelemetryService } from '../services/telemetryService';
 import type { TwinStore } from '../services/twinStore';
+import { ILLUSTRATIVE_LIMITS_NOTICE, RULE_BASED_INDICATION_NOTICE, SEVERITY_STYLE, alertStateBadge, severityBadgeText } from '../ui/conditionFormat';
+import { alertMarkersFor, thresholdLinesFor } from '../ui/monitoringChartSupport';
 import { drawTelemetryChart } from '../ui/telemetryChartRenderer';
 import {
   AVAILABILITY_STYLE,
@@ -30,7 +34,7 @@ import {
 } from '../ui/telemetryFormat';
 import type { PickTargetMetadata } from './interactiveAssetRig';
 
-type PanelPage = 'inspection' | 'telemetry';
+type PanelPage = 'inspection' | 'telemetry' | 'alerts' | 'alert_detail';
 
 interface PanelButtonRect {
   readonly id: string;
@@ -58,6 +62,8 @@ export interface VrSpatialPanelOptions {
     readonly service: TelemetryService;
     readonly control: ISimulationControlPort | null;
   } | null;
+  readonly monitoring?: ConditionMonitoringEngine | null;
+  readonly onLocateAlert?: (alert: Alert) => void;
 }
 
 const W = 1024;
@@ -79,13 +85,16 @@ export class VrSpatialPanel {
   private readonly onGoToP101: () => void;
   private readonly groundAt: (x: number, z: number) => number;
   private readonly telemetry: VrSpatialPanelOptions['telemetry'];
+  private readonly monitoring: ConditionMonitoringEngine | null;
+  private readonly onLocateAlert: ((alert: Alert) => void) | null;
 
   private readonly canvas: HTMLCanvasElement;
   private readonly ctx: CanvasRenderingContext2D;
   private readonly texture: THREE.CanvasTexture;
-  private readonly buttons: PanelButtonRect[];
+  private buttons: PanelButtonRect[];
   private hoveredButtonId: string | null = null;
   private page: PanelPage = 'inspection';
+  private selectedAlertId: string | null = null;
   private fallbackSensorId: string;
   private readonly unsubs: Array<() => void> = [];
   private telemetryTimer: ReturnType<typeof setTimeout> | null = null;
@@ -98,6 +107,8 @@ export class VrSpatialPanel {
     this.onGoToP101 = options.onGoToP101;
     this.groundAt = options.groundAt;
     this.telemetry = options.telemetry ?? null;
+    this.monitoring = options.monitoring ?? null;
+    this.onLocateAlert = options.onLocateAlert ?? null;
     const sensors = this.catalog.getSensorsForAsset('P-101');
     this.fallbackSensorId = sensors.find((s) => s.type === 'vibration')?.id ?? sensors[0]?.id ?? '';
 
@@ -143,6 +154,10 @@ export class VrSpatialPanel {
       this.unsubs.push(this.telemetry.service.subscribe(() => this.scheduleTelemetryRedraw()));
       if (this.telemetry.control) this.unsubs.push(this.telemetry.control.subscribeClock(() => this.scheduleTelemetryRedraw()));
     }
+    if (this.monitoring) {
+      this.unsubs.push(this.monitoring.subscribe(() => this.scheduleTelemetryRedraw()));
+      this.unsubs.push(this.monitoring.alerts.store.subscribe(() => this.scheduleTelemetryRedraw()));
+    }
     this.redraw();
   }
 
@@ -162,9 +177,18 @@ export class VrSpatialPanel {
 
   public setPage(page: PanelPage): void {
     if (page === 'telemetry' && !this.telemetry) return;
+    if ((page === 'alerts' || page === 'alert_detail') && !this.monitoring) return;
     if (this.page === page) return;
     this.page = page;
+    this.rebuildDynamicButtons();
     this.redraw();
+  }
+
+  public selectAlert(alertId: string | null): void {
+    this.selectedAlertId = alertId;
+    if (alertId) this.setPage('alert_detail');
+    else if (this.page === 'alert_detail') this.setPage('alerts');
+    else this.redraw();
   }
 
   /** Places the spatial panel ~1.45 m forward-left of the VR viewer at eye-chest height (never head-locked). */
@@ -229,11 +253,13 @@ export class VrSpatialPanel {
 
   private scheduleTelemetryRedraw(): void {
     if (!this.group.visible || this.telemetryTimer !== null) return;
-    if (this.page !== 'telemetry' && !this.store.getState().selection.sensorId) return;
+    if (this.page !== 'telemetry' && this.page !== 'alerts' && this.page !== 'alert_detail' && !this.store.getState().selection.sensorId) return;
     const wait = Math.max(0, TELEMETRY_UI_REFRESH.vrPanelMinIntervalMs - (performance.now() - this.lastRedrawMs));
     this.telemetryTimer = setTimeout(() => {
       this.telemetryTimer = null;
-      if (this.group.visible) this.redraw();
+      if (!this.group.visible) return;
+      if (this.page === 'alerts' || this.page === 'alert_detail') this.rebuildDynamicButtons();
+      this.redraw();
     }, wait);
   }
 
@@ -360,13 +386,19 @@ export class VrSpatialPanel {
       { id: 'reset', label: 'Reset View', x: 786, y: 690 + DY, w: 208, h: 56, page: 'inspection', onTrigger: () => this.store.resetInspection() },
     ];
 
+    if (!this.telemetry && !this.monitoring) return buttons;
+    const tabW = this.monitoring ? 230 : 330;
+    buttons.push(
+      { id: 'page_inspection', label: 'Inspection', x: 28, y: 104, w: tabW, h: 50, onTrigger: () => this.setPage('inspection') }
+    );
+    if (this.telemetry) {
+      buttons.push({ id: 'page_telemetry', label: 'Telemetry', x: 28 + tabW + 12, y: 104, w: tabW, h: 50, onTrigger: () => this.setPage('telemetry') });
+    }
+    if (this.monitoring) {
+      buttons.push({ id: 'page_alerts', label: 'Alerts', x: 28 + (this.telemetry ? 2 : 1) * (tabW + 12), y: 104, w: tabW, h: 50, onTrigger: () => this.setPage('alerts') });
+    }
     if (!this.telemetry) return buttons;
     const { service, control } = this.telemetry;
-
-    buttons.push(
-      { id: 'page_inspection', label: 'Inspection', x: 28, y: 104, w: 300, h: 50, onTrigger: () => this.setPage('inspection') },
-      { id: 'page_telemetry', label: 'Telemetry (Simulated)', x: 340, y: 104, w: 360, h: 50, onTrigger: () => this.setPage('telemetry') }
-    );
 
     service.sensors.forEach((s, i) => {
       buttons.push({
@@ -426,6 +458,67 @@ export class VrSpatialPanel {
     return buttons;
   }
 
+  /** Rebuild alert-list / detail action buttons for the current page (static buttons stay). */
+  private rebuildDynamicButtons(): void {
+    this.buttons = this.buttons.filter((b) => !b.id.startsWith('alr_') && !b.id.startsWith('adet_'));
+    if (!this.monitoring) return;
+    if (this.page === 'alerts') {
+      const open = this.monitoring.alerts.store.list({ states: ['PENDING', 'ACTIVE', 'ACKNOWLEDGED'] }, 'severity').slice(0, 6);
+      open.forEach((a, i) => {
+        this.buttons.push({
+          id: `alr_${a.id}`,
+          label: '',
+          x: 28,
+          y: 180 + i * 90,
+          w: W - 56,
+          h: 82,
+          page: 'alerts',
+          onTrigger: () => this.selectAlert(a.id),
+        });
+      });
+    } else if (this.page === 'alert_detail' && this.selectedAlertId) {
+      const a = this.monitoring.alerts.store.getAlert(this.selectedAlertId);
+      this.buttons.push(
+        { id: 'adet_back', label: '◀ Alert list', x: 28, y: 170, w: 220, h: 50, page: 'alert_detail', onTrigger: () => this.selectAlert(null) },
+        {
+          id: 'adet_ack',
+          label: 'Acknowledge',
+          x: 270,
+          y: 750,
+          w: 240,
+          h: 56,
+          page: 'alert_detail',
+          onTrigger: () => {
+            if (this.selectedAlertId) this.monitoring?.acknowledge(this.selectedAlertId);
+            this.redraw();
+          },
+        },
+        {
+          id: 'adet_locate',
+          label: 'Locate',
+          x: 530,
+          y: 750,
+          w: 200,
+          h: 56,
+          page: 'alert_detail',
+          onTrigger: () => {
+            if (a) this.onLocateAlert?.(a);
+          },
+        },
+        {
+          id: 'adet_return',
+          label: 'Return',
+          x: 750,
+          y: 750,
+          w: 220,
+          h: 56,
+          page: 'alert_detail',
+          onTrigger: () => this.selectAlert(null),
+        }
+      );
+    }
+  }
+
   private redraw(): void {
     this.redraws++;
     this.lastRedrawMs = performance.now();
@@ -451,9 +544,15 @@ export class VrSpatialPanel {
     ctx.font = 'bold 31px system-ui, sans-serif';
     ctx.fillText(asset?.name ?? 'Crude Oil Transfer Centrifugal Pump', 58, 82);
 
-    if (this.telemetry) {
-      const tabActive = (id: string) => (id === 'page_inspection' ? this.page === 'inspection' : this.page === 'telemetry');
-      for (const b of this.buttons) if (b.id.startsWith('page_')) this.drawButton(b, tabActive(b.id));
+    if (this.telemetry || this.monitoring) {
+      for (const b of this.buttons) {
+        if (!b.id.startsWith('page_')) continue;
+        const active =
+          (b.id === 'page_inspection' && this.page === 'inspection') ||
+          (b.id === 'page_telemetry' && this.page === 'telemetry') ||
+          (b.id === 'page_alerts' && (this.page === 'alerts' || this.page === 'alert_detail'));
+        this.drawButton(b, active);
+      }
       ctx.strokeStyle = '#293b50';
       ctx.lineWidth = 2;
       ctx.beginPath();
@@ -463,6 +562,8 @@ export class VrSpatialPanel {
     }
 
     if (this.page === 'telemetry' && this.telemetry) this.drawTelemetryPage(state);
+    else if (this.page === 'alerts' && this.monitoring) this.drawAlertsPage();
+    else if (this.page === 'alert_detail' && this.monitoring) this.drawAlertDetailPage();
     else this.drawInspectionPage(state);
 
     // Persistent notice footer
@@ -684,6 +785,11 @@ export class VrSpatialPanel {
 
     const series = sensor ? service.getHistorySeries(sensor.id) : null;
     if (sensor && series) {
+      const th = this.monitoring?.getThresholdRule(sensor.id) ?? null;
+      const thresholds = thresholdLinesFor(th);
+      const markers = this.monitoring
+        ? alertMarkersFor(sensor.id, this.monitoring.alerts.store.list(), series.windowStartMs, series.windowEndMs)
+        : [];
       drawTelemetryChart(ctx, { x: 28, y: 534, w: W - 56, h: 206 }, series, {
         decimals: sensor.displayDecimals,
         range: service.getOperatingRange(sensor.id),
@@ -691,6 +797,9 @@ export class VrSpatialPanel {
         fontPx: 17,
         notice: null,
         background: 'rgba(12, 22, 33, 0.95)',
+        thresholds,
+        markers,
+        configVersion: thresholds.length ? this.monitoring?.getConfiguration().version.version ?? null : null,
       });
     }
 
@@ -714,6 +823,97 @@ export class VrSpatialPanel {
       ctx.fillStyle = '#d6c7a6';
       ctx.fillText(this.fitText(SIMULATION_CONTROLS_TITLE, 380), 116, 798);
     }
+  }
+
+  private drawAlertsPage(): void {
+    const ctx = this.ctx;
+    const asset = this.monitoring!.getState().asset;
+    const open = this.monitoring!.alerts.store.list({ states: ['PENDING', 'ACTIVE', 'ACKNOWLEDGED'] }, 'severity').slice(0, 6);
+    if (asset) {
+      const st = SEVERITY_STYLE[asset.overallSeverity];
+      ctx.fillStyle = st.color;
+      ctx.font = 'bold 26px system-ui, sans-serif';
+      ctx.fillText(`${severityBadgeText(asset.overallSeverity)} · ${asset.activeAlertCount} open`, 30, 150);
+      ctx.fillStyle = '#94a3b8';
+      ctx.font = '18px system-ui, sans-serif';
+      ctx.fillText(this.fitText(asset.summary, 700), 320, 150);
+    }
+    if (open.length === 0) {
+      ctx.fillStyle = '#94a3b8';
+      ctx.font = 'bold 26px system-ui, sans-serif';
+      ctx.fillText('No open rule-based indications.', 50, 280);
+      ctx.font = '22px system-ui, sans-serif';
+      ctx.fillText(RULE_BASED_INDICATION_NOTICE, 50, 330);
+      ctx.fillText(ILLUSTRATIVE_LIMITS_NOTICE, 50, 370);
+      return;
+    }
+    for (const a of open) {
+      const b = this.buttons.find((x) => x.id === `alr_${a.id}`);
+      if (!b) continue;
+      const st = SEVERITY_STYLE[a.severity];
+      const isHov = this.hoveredButtonId === b.id;
+      ctx.fillStyle = isHov ? '#1e3a5f' : '#132131';
+      ctx.fillRect(b.x, b.y, b.w, b.h);
+      ctx.fillStyle = st.color;
+      ctx.fillRect(b.x, b.y, 10, b.h);
+      ctx.strokeStyle = isHov ? '#7dd3fc' : '#293b50';
+      ctx.lineWidth = isHov ? 3 : 2;
+      ctx.strokeRect(b.x, b.y, b.w, b.h);
+      ctx.fillStyle = '#f8fafc';
+      ctx.font = 'bold 24px system-ui, sans-serif';
+      ctx.fillText(this.fitText(a.title, 700), b.x + 24, b.y + 34);
+      ctx.fillStyle = st.color;
+      ctx.font = 'bold 20px ui-monospace, Menlo, monospace';
+      ctx.fillText(severityBadgeText(a.severity), b.x + 24, b.y + 66);
+      ctx.fillStyle = '#94a3b8';
+      ctx.font = '18px system-ui, sans-serif';
+      ctx.fillText(`${alertStateBadge(a)} · ${a.scope}`, b.x + 280, b.y + 66);
+    }
+    ctx.fillStyle = '#e8d3a3';
+    ctx.font = 'bold 16px ui-monospace, Menlo, monospace';
+    ctx.fillText(`${RULE_BASED_INDICATION_NOTICE} · ${ILLUSTRATIVE_LIMITS_NOTICE}`, 30, 800);
+  }
+
+  private drawAlertDetailPage(): void {
+    const ctx = this.ctx;
+    const a = this.selectedAlertId ? this.monitoring!.alerts.store.getAlert(this.selectedAlertId) : null;
+    for (const b of this.buttons) if (b.page === 'alert_detail') this.drawButton(b, false);
+    if (!a) {
+      ctx.fillStyle = '#94a3b8';
+      ctx.font = 'bold 26px system-ui, sans-serif';
+      ctx.fillText('Alert not found.', 50, 280);
+      return;
+    }
+    const st = SEVERITY_STYLE[a.severity];
+    const x = a.explanation;
+    ctx.fillStyle = st.color;
+    ctx.font = 'bold 22px ui-monospace, Menlo, monospace';
+    ctx.fillText(`${severityBadgeText(a.severity)} · ${alertStateBadge(a)}`, 270, 204);
+    ctx.fillStyle = '#f8fafc';
+    ctx.font = 'bold 30px system-ui, sans-serif';
+    ctx.fillText(this.fitText(a.title, 900), 30, 250);
+    ctx.fillStyle = '#94a3b8';
+    ctx.font = '18px ui-monospace, Menlo, monospace';
+    ctx.fillText(`${a.id} · ${a.configVersion}`, 30, 282);
+
+    let y = 320;
+    const block = (label: string, text: string) => {
+      ctx.fillStyle = '#94a3b8';
+      ctx.font = 'bold 16px ui-monospace, Menlo, monospace';
+      ctx.fillText(label, 30, y);
+      ctx.fillStyle = '#e2e8f0';
+      ctx.font = '22px system-ui, sans-serif';
+      y = this.wrapText(ctx, text, 30, y + 28, 960, 28) + 10;
+    };
+    block('WHAT', x.what);
+    block('MEASUREMENT', x.measurement);
+    block('VALUE', x.value);
+    block('THRESHOLD', x.threshold);
+    block('RULE', x.rule);
+    if (x.inspectionAreas.length) block('INSPECTION AREAS', x.inspectionAreas.slice(0, 4).join(' · '));
+    ctx.fillStyle = '#e8d3a3';
+    ctx.font = '16px system-ui, sans-serif';
+    ctx.fillText(this.fitText(x.disclaimer, 960), 30, 730);
   }
 
   private fitText(text: string, maxWidth: number): string {

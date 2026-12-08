@@ -50,6 +50,11 @@ const CSS = `
 .eo-help .close { position: absolute; top: 6px; right: 6px; padding: 4px 8px; }
 .eo-help .foot { font-size: 11px; opacity: 0.65; }
 .eo-toast { left: 50%; bottom: 74px; transform: translateX(-50%); padding: 7px 14px; pointer-events: none; transition: opacity 0.8s; text-align: center; }
+.eo-badge {
+  display: inline-flex; align-items: center; justify-content: center; min-width: 16px; height: 16px; margin-left: 4px;
+  padding: 0 4px; border-radius: 8px; font: 700 10px/1 ui-monospace, Menlo, monospace;
+  background: #b45309; color: #fff7ed; border: 1px solid #fbbf24;
+}
 #diagnostics { display: none; z-index: 19; }
 #diagnostics.show { display: block; }
 @media (max-width: 1120px) { .eo-bar .lbl-text { display: none; } .eo-sound input[type=range] { width: 58px; } }
@@ -61,6 +66,7 @@ const ICON = {
   inspect: '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M9 4v16M13 9h5M13 13h5"/></svg>',
   explode: '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 12h4M16 12h4M9 7l-3-3M15 7l3-3M9 17l-3 3M15 17l3 3"/><rect x="9" y="9" width="6" height="6" rx="1"/></svg>',
   telemetry: '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 17l5-6 4 4 5-8 4 5"/><path d="M3 21h18"/></svg>',
+  alerts: '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 3l9 16H3L12 3z"/><path d="M12 10v4M12 17h.01"/></svg>',
   sensor: '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M6.3 6.3a8 8 0 0 0 0 11.4M17.7 6.3a8 8 0 0 1 0 11.4"/></svg>',
   env: '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 3c2.5 3.5 4 6.2 4 8.5a4 4 0 1 1-8 0C8 9.2 9.5 6.5 12 3z"/><path d="M5 20h14"/></svg>',
   reset: '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 12a9 9 0 1 0 3-6.7"/><path d="M3 3v6h6"/></svg>',
@@ -151,6 +157,7 @@ export function createOverlay({
   onToggleExplode,
   onToggleSensors,
   onOpenTelemetry,
+  onOpenAlerts,
   onReset,
   onToggleWalk,
   onToggleStats,
@@ -182,6 +189,11 @@ export function createOverlay({
   sensorsBtn.setAttribute('aria-pressed', 'false');
   const telemetryBtn = button(ICON.telemetry, 'Telemetry', 'P-101 simulated telemetry dashboard (T) — not live data', onOpenTelemetry);
   telemetryBtn.setAttribute('aria-pressed', 'false');
+  const alertsBtn = button(ICON.alerts, 'Alerts', 'P-101 rule-based Alert Center (A) — illustrative monitoring indications', onOpenAlerts ?? (() => {}));
+  alertsBtn.setAttribute('aria-pressed', 'false');
+  const alertsBadge = el('span', 'eo-badge');
+  alertsBadge.hidden = true;
+  alertsBtn.append(alertsBadge);
 
   // Exploration & navigation
   const walk = button(ICON.walk, 'Walk', 'First-person walk mode (F): drag to look, W A S D to move', onToggleWalk);
@@ -226,6 +238,7 @@ export function createOverlay({
     explodeBtn,
     sensorsBtn,
     telemetryBtn,
+    alertsBtn,
     sep(),
     walk,
     reset,
@@ -242,8 +255,9 @@ export function createOverlay({
     <ul>
       <li><b>Click</b> P-101 component or sensor marker to inspect</li>
       <li><b>Drag</b> to orbit · <b>Scroll</b> to zoom · <b>Walk (F)</b>: WASD + mouse</li>
-      <li><b>P</b> Locate P-101 · <b>I</b> Inspect · <b>E</b> Explode · <b>S</b> Sensors · <b>T</b> Telemetry · <b>R</b> Entrance</li>
+      <li><b>P</b> Locate P-101 · <b>I</b> Inspect · <b>E</b> Explode · <b>S</b> Sensors · <b>T</b> Telemetry · <b>A</b> Alerts · <b>R</b> Entrance</li>
       <li><b>Telemetry</b> is simulated demonstration data, not live industrial data</li>
+      <li><b>Alerts</b> are rule-based inspection indications with illustrative limits — not confirmed diagnoses</li>
       <li><b>Site Env</b> (or ← →): secondary flaring month simulation</li>
     </ul>
     <h3>Meta Quest WebXR Controls</h3>
@@ -310,11 +324,23 @@ export function createOverlay({
       stats.setAttribute('aria-pressed', String(v));
       document.body.classList.toggle('eo-diag-open', v);
     },
-    syncTwinState(twinState, telemetryOpen = false) {
-      inspectBtn.setAttribute('aria-pressed', String(twinState.workspaceOpen && !telemetryOpen));
+    syncTwinState(twinState, telemetryOpen = false, alertsOpen = false) {
+      inspectBtn.setAttribute('aria-pressed', String(twinState.workspaceOpen && !telemetryOpen && !alertsOpen));
       telemetryBtn.setAttribute('aria-pressed', String(telemetryOpen));
+      alertsBtn.setAttribute('aria-pressed', String(alertsOpen));
       explodeBtn.setAttribute('aria-pressed', String(twinState.mode === 'exploded'));
       sensorsBtn.setAttribute('aria-pressed', String(twinState.showSensorLocations));
+    },
+    setAlertCount(n) {
+      if (n > 0) {
+        alertsBadge.hidden = false;
+        alertsBadge.textContent = String(n);
+        alertsBtn.title = `P-101 Alert Center (A) — ${n} open indication${n === 1 ? '' : 's'}`;
+      } else {
+        alertsBadge.hidden = true;
+        alertsBadge.textContent = '';
+        alertsBtn.title = 'P-101 rule-based Alert Center (A) — illustrative monitoring indications';
+      }
     },
   };
 }
