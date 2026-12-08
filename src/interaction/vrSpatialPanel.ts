@@ -234,6 +234,7 @@ export class VrSpatialPanel {
 
   /** Render the panel canvas regardless of visibility (desktop previews / screenshots). */
   public forceRedraw(): HTMLCanvasElement {
+    this.rebuildDynamicButtons();
     this.redraw();
     return this.canvas;
   }
