@@ -9,7 +9,7 @@
  * - Deduplication key: asset + rule + scope. A new occurrence is created only after resolution.
  */
 
-import type { ConditionSeverity, MechanicalSeverity, RuleEvidence } from './condition';
+import type { ConditionSeverity, RuleEvidence } from './condition';
 import type { MonitoringRuleKind } from './monitoringRules';
 
 export type AlertCategory = 'mechanical' | 'data_availability';
@@ -104,7 +104,7 @@ export interface Alert {
   readonly severity: ConditionSeverity;
   readonly peakSeverity: ConditionSeverity;
   /** Pending escalation above the current severity, if accruing. */
-  readonly pendingSeverity: MechanicalSeverity | null;
+  readonly pendingSeverity: ConditionSeverity | null;
   readonly pendingSinceMs: number | null;
   readonly pendingRequiredMs: number | null;
   readonly state: AlertLifecycleState;

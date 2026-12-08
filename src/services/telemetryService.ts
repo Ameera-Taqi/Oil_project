@@ -80,6 +80,16 @@ export interface TelemetryServiceDiagnostics {
   readonly counters: TelemetryIngestCounters;
 }
 
+/** A reading that became the sensor's current reading (in order, not a duplicate). */
+export interface AcceptedReading {
+  readonly reading: RawTelemetryReading;
+  readonly usable: boolean;
+  readonly invalidReason: ReadingClassification['invalidReason'];
+}
+
+/** Called with each provider batch's accepted readings, before snapshots are recomputed and published. */
+export type AcceptedReadingsListener = (batch: ReadonlyArray<AcceptedReading>) => void;
+
 export interface TelemetryService {
   readonly assetId: string;
   readonly sensors: ReadonlyArray<SensorDefinition>;
@@ -88,6 +98,11 @@ export interface TelemetryService {
   dispose(): void;
   getState(): TelemetryState;
   subscribe(listener: TelemetryListener): () => void;
+  /**
+   * Every accepted in-order reading, including those superseded within the same batch, so consumers
+   * that need per-sample evidence (condition monitoring persistence) never miss intermediate samples.
+   */
+  subscribeAccepted(listener: AcceptedReadingsListener): () => void;
   getSnapshot(sensorId: string): TelemetrySnapshot | null;
   getSnapshots(): ReadonlyArray<TelemetrySnapshot>;
   getHistory(sensorId: string): ReadonlyArray<SensorSample>;
@@ -136,6 +151,9 @@ export function createTelemetryService(options: TelemetryServiceOptions): Teleme
   let recomputes = 0;
   let lastRecomputeCostMs = 0;
   let generation = 0;
+  let historyGeneration = 0;
+  const acceptedListeners = new Set<AcceptedReadingsListener>();
+  let acceptedBatch: AcceptedReading[] | null = null;
   const counters = {
     accepted: 0,
     unknownSensor: 0,
@@ -190,6 +208,7 @@ export function createTelemetryService(options: TelemetryServiceOptions): Teleme
     rt.latestClass = cls;
     if (cls.usable) rt.lastValid = r;
     counters.accepted++;
+    acceptedBatch?.push({ reading: r, usable: cls.usable, invalidReason: cls.invalidReason });
     return true;
   };
 
@@ -234,6 +253,7 @@ export function createTelemetryService(options: TelemetryServiceOptions): Teleme
       snapshots,
       referenceTimeMs: ref,
       revision: store.getState().revision + 1,
+      historyGeneration,
       connection: provider.getConnectionState(),
     });
     lastRecomputeCostMs = nowMsPerf() - t0;
@@ -241,6 +261,7 @@ export function createTelemetryService(options: TelemetryServiceOptions): Teleme
 
   const backfill = (): void => {
     const ref = provider.now();
+    historyGeneration++;
     for (const rt of runtime.values()) {
       rt.latest = null;
       rt.latestClass = null;
@@ -286,7 +307,11 @@ export function createTelemetryService(options: TelemetryServiceOptions): Teleme
       return;
     }
     const ref = provider.now();
+    acceptedBatch = acceptedListeners.size > 0 ? [] : null;
     for (const r of event.readings) ingestOne(r, ref);
+    const batch = acceptedBatch;
+    acceptedBatch = null;
+    if (batch && batch.length > 0) for (const l of [...acceptedListeners]) l(batch);
     recompute();
   };
 
@@ -343,12 +368,19 @@ export function createTelemetryService(options: TelemetryServiceOptions): Teleme
       unsubscribeProvider = null;
       stopTimer();
       seriesCache.clear();
+      acceptedListeners.clear();
       store.clearHistory();
       store.update({ status: 'disposed', snapshots: new Map() });
     },
 
     getState: () => store.getState(),
     subscribe: (listener) => store.subscribe(listener),
+    subscribeAccepted(listener) {
+      acceptedListeners.add(listener);
+      return () => {
+        acceptedListeners.delete(listener);
+      };
+    },
     getSnapshot: (sensorId) => store.getState().snapshots.get(sensorId) ?? null,
     getSnapshots: () => [...store.getState().snapshots.values()],
     getHistory: (sensorId) => (sensorById.has(sensorId) ? store.history(sensorId).toArray() : []),

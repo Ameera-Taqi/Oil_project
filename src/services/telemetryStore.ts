@@ -20,6 +20,8 @@ export interface TelemetryState {
   readonly referenceTimeMs: number;
   /** Increments whenever snapshots or history change. */
   readonly revision: number;
+  /** Increments whenever history is rebuilt (start, provider reset / run restart). */
+  readonly historyGeneration: number;
   readonly snapshots: ReadonlyMap<string, TelemetrySnapshot>;
   /** Shared chart window so desktop and VR charts show the same span. */
   readonly chartWindowMs: number;
@@ -101,6 +103,7 @@ export function createTelemetryStore(
     connection: { status: 'initializing', message: null },
     referenceTimeMs: 0,
     revision: 0,
+    historyGeneration: 0,
     snapshots: new Map(),
     chartWindowMs: options.chartWindowMs,
   };

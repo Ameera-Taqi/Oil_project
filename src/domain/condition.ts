@@ -95,8 +95,10 @@ export interface RuleEvaluation {
   readonly confirmedSeverity: MechanicalSeverity;
   /** Data-availability rules: whether the unavailability condition is confirmed. */
   readonly dataConditionConfirmed: boolean;
-  /** Highest severity currently accruing persistence above the confirmed level. */
-  readonly pendingSeverity: MechanicalSeverity | null;
+  /** Severity an alert should carry now (null = no confirmed condition). CANNOT_EVALUATE for data rules. */
+  readonly alertSeverity: ConditionSeverity | null;
+  /** Severity currently accruing persistence above the confirmed level (null = nothing pending). */
+  readonly pendingSeverity: ConditionSeverity | null;
   readonly pendingSinceMs: number | null;
   readonly pendingRequiredMs: number | null;
   /** De-escalation / recovery timer start (provider time). */
@@ -172,6 +174,11 @@ export interface AssetCondition {
   readonly assetId: string;
   /** Highest confirmed mechanical severity over currently evaluated sensors and rules; CANNOT_EVALUATE if none. */
   readonly mechanicalSeverity: ConditionSeverity;
+  /**
+   * Displayed equipment condition: CANNOT_EVALUATE when nothing can be evaluated, otherwise the higher
+   * of the evaluated severity and any open mechanical alert (so unavailable data never hides an alert).
+   */
+  readonly overallSeverity: ConditionSeverity;
   /** Highest severity of any open (active / acknowledged) mechanical alert, including unverified ones. */
   readonly highestActiveAlertSeverity: MechanicalSeverity | null;
   readonly coverage: MonitoringCoverage;
