@@ -1,0 +1,99 @@
+{
+  "description": "Phase 5 before/after performance comparison against Phase 4 RC1. Desktop Chromium (Cursor browser) on the local Vite preview (:5173) with ?adaptive=0&stats. Harness: docs/perf/phase5-perf-harness.js (also served as /phase5-perf-harness.js). Some early samples can show background-tab rAF throttling (FPS << 60); steady points at 60 FPS are authoritative for headroom. Draw-call / triangle / geometry / texture counts are compared to Phase 4. Physical Meta Quest: PENDING OWNER HARDWARE VALIDATION.",
+  "capturedAt": "2026-12-08",
+  "environment": {
+    "viewport": "browser default (preview :5173)",
+    "url": "?adaptive=0&stats&asset=P-101&scenario=A&speed=5",
+    "renderer": "WebGL2 (desktop), three 0.187",
+    "hardwareNote": "Desktop browser only. Physical Meta Quest measurements: PENDING OWNER HARDWARE VALIDATION."
+  },
+  "baselinePhase4": [
+    { "name": "entrance", "fps": 60, "mainCalls": 143, "mainTrisK": 494.4, "avgCalls": 191, "geoms": 154, "tex": 55 },
+    { "name": "overview", "fps": 60, "mainCalls": 166, "mainTrisK": 596.8, "avgCalls": 226, "geoms": 183, "tex": 55 },
+    { "name": "p101_assembled", "fps": 60, "mainCalls": 112, "mainTrisK": 470.0, "avgCalls": 160, "geoms": 183, "tex": 55 },
+    { "name": "p101_close", "fps": 60, "mainCalls": 94, "mainTrisK": 460.3, "avgCalls": 142, "geoms": 183, "tex": 55 },
+    { "name": "p101_internal", "fps": 60, "mainCalls": 118, "mainTrisK": 472.9, "avgCalls": 166, "geoms": 201, "tex": 55 },
+    { "name": "p101_exploded", "fps": 60, "mainCalls": 137, "mainTrisK": 469.7, "avgCalls": 193, "geoms": 204, "tex": 56 },
+    { "name": "sensors_on", "fps": 60, "mainCalls": 114, "mainTrisK": 461.2, "avgCalls": 162, "geoms": 215, "tex": 61 },
+    { "name": "workspace_open", "fps": 60, "mainCalls": 114, "mainTrisK": 461.2, "avgCalls": 162, "geoms": 215, "tex": 61 },
+    { "name": "chart_active_5x", "fps": 60, "mainCalls": 114, "mainTrisK": 461.2, "avgCalls": 162, "geoms": 215, "tex": 61 },
+    { "name": "scenario_E", "fps": 60, "mainCalls": 114, "mainTrisK": 461.2, "avgCalls": 162, "geoms": 215, "tex": 61 }
+  ],
+  "phase5": [
+    { "name": "entrance", "fps": 25, "avgMs": 40, "p95Ms": 66.1, "worstMs": 633.3, "mainCalls": 204, "mainTrisK": 550.5, "avgCalls": 252, "geoms": 183, "tex": 55, "heapMB": 62.9, "note": "Background-tab throttling at session start; not used for FPS comparison" },
+    { "name": "overview", "fps": 60, "avgMs": 16.66, "p95Ms": 17.3, "worstMs": 17.5, "mainCalls": 108, "mainTrisK": 557.0, "avgCalls": 168, "geoms": 183, "tex": 55, "heapMB": 64.4 },
+    { "name": "p101_assembled", "fps": 60, "avgMs": 16.67, "p95Ms": 17.5, "worstMs": 17.6, "mainCalls": 90, "mainTrisK": 451.8, "avgCalls": 138, "geoms": 183, "tex": 55, "heapMB": 66.5 },
+    { "name": "p101_close", "fps": 60, "avgMs": 16.67, "p95Ms": 17.4, "worstMs": 17.5, "mainCalls": 90, "mainTrisK": 451.8, "avgCalls": 138, "geoms": 183, "tex": 55, "heapMB": 63.1 },
+    { "name": "p101_internal", "fps": 60, "avgMs": 16.67, "p95Ms": 17.4, "worstMs": 17.6, "mainCalls": 129, "mainTrisK": 467.1, "avgCalls": 185, "geoms": 204, "tex": 56, "heapMB": 68.3 },
+    { "name": "p101_exploded", "fps": 60, "avgMs": 16.67, "p95Ms": 17.6, "worstMs": 17.7, "mainCalls": 110, "mainTrisK": 452.7, "avgCalls": 158, "geoms": 215, "tex": 61, "heapMB": 67.0 },
+    { "name": "sensors_on", "fps": 60, "avgMs": 16.67, "p95Ms": 17.3, "worstMs": 17.6, "mainCalls": 110, "mainTrisK": 452.7, "avgCalls": 158, "geoms": 215, "tex": 61, "heapMB": 70.3 },
+    { "name": "workspace_open", "fps": 60, "avgMs": 16.66, "p95Ms": 17.2, "worstMs": 17.7, "mainCalls": 110, "mainTrisK": 452.7, "avgCalls": 158, "geoms": 215, "tex": 61, "heapMB": 69.9 },
+    { "name": "telemetry_tab", "fps": 0.3, "avgMs": 3545.04, "note": "Background-tab throttling during long settle; discard for FPS", "mainCalls": 110, "mainTrisK": 452.7, "avgCalls": 158, "geoms": 215, "tex": 61, "heapMB": 64.4 },
+    { "name": "alerts_tab_scenario_B", "fps": 54.5, "avgMs": 18.33, "p95Ms": 17.7, "worstMs": 65.9, "mainCalls": 110, "mainTrisK": 452.7, "avgCalls": 158, "geoms": 215, "tex": 61, "heapMB": 66.1, "openAlerts": 2, "overall": "INSPECTION_REQUIRED" },
+    { "name": "chart_with_thresholds", "fps": 60, "avgMs": 16.67, "p95Ms": 17.5, "worstMs": 17.7, "mainCalls": 111, "mainTrisK": 452.7, "avgCalls": 159, "geoms": 216, "tex": 62, "heapMB": 66.5 },
+    { "name": "scenario_E", "fps": 17.5, "avgMs": 57.24, "note": "Partial background throttling; draw calls stable", "mainCalls": 111, "mainTrisK": 452.7, "avgCalls": 159, "geoms": 216, "tex": 62, "heapMB": 64.9 }
+  ],
+  "comparisonNotes": [
+    "Steady 60 FPS points (overview through workspace_open, chart_with_thresholds) match Phase 4 headroom under vsync.",
+    "Geometry/texture counts at sensors_on / workspace_open match Phase 4 (215 / 61).",
+    "Main draw calls at P-101 close are equal or lower than Phase 4 (90 vs 94); Alert Center / Rules are DOM-only and do not add WebGL draws.",
+    "Monitoring cycle cost typical 0.1–1.5 ms; mean across the run ~1.7–5.5 ms including scenario switches; max observed 102 ms on a catch-up batch (not per frame).",
+    "Bundle: Phase 5 dist index JS ~1131 kB minified / ~321 kB gzip (Phase 4 was ~+60.5 kB over Phase 3; Phase 5 adds the monitoring stack on top)."
+  ],
+  "monitoringCost": {
+    "evaluationTrigger": "telemetry service state subscription (not render loop)",
+    "typicalCycleMs": [0.1, 1.5],
+    "meanCycleMsObserved": 1.7,
+    "maxCycleMsObserved": 102.2,
+    "alertReconcileIncluded": true,
+    "configVersion": "DEMO-P101-v1"
+  },
+  "leakTest": {
+    "status": "PASSED",
+    "harness": "docs/perf/phase5-leak-harness.js",
+    "wallSeconds": 213.8,
+    "cycles": 80,
+    "holdScenario": "C @ 5x for 60 s with telemetry chart open",
+    "before": {
+      "geoms": 216,
+      "tex": 62,
+      "heapMB": 66.0,
+      "serviceListeners": 5,
+      "historyMax": 120,
+      "historyCapacity": 121,
+      "openAlerts": 3,
+      "totalAlerts": 19,
+      "events": 439,
+      "conditionListeners": 6,
+      "alertListeners": 2,
+      "samplesProcessed": 13760
+    },
+    "after": {
+      "geoms": 216,
+      "tex": 62,
+      "heapMB": 67.3,
+      "serviceListeners": 5,
+      "historyMax": 120,
+      "historyCapacity": 121,
+      "openAlerts": 2,
+      "totalAlerts": 26,
+      "events": 920,
+      "conditionListeners": 6,
+      "alertListeners": 2,
+      "samplesProcessed": 14787
+    },
+    "heapDeltaMB": 1.3,
+    "notes": [
+      "Geometry and texture counts unchanged across the stress cycle.",
+      "Telemetry service listeners and condition/alert listener counts stable.",
+      "History remains bounded at capacity 121 (max samples 120).",
+      "Heap +1.3 MB over ~214 s wall time is within normal Chromium variance; no unbounded growth observed."
+    ]
+  },
+  "screenshots": {
+    "status": "COMPLETE",
+    "count": 18,
+    "directory": "docs/screenshots/phase5/",
+    "note": "Desktop Chromium CDP captures; VR panel image is canvas export, not headset."
+  }
+}
