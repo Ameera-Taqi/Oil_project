@@ -1,0 +1,297 @@
+{
+  "description": "Phase 6 vs Phase 5 performance. Desktop Chromium. Physical Meta Quest: PENDING OWNER HARDWARE VALIDATION.",
+  "capturedAt": "2026-12-09",
+  "baselinePhase5Steady": [
+    {
+      "name": "overview",
+      "fps": 60,
+      "avgMs": 16.66,
+      "p95Ms": 17.3,
+      "worstMs": 17.5,
+      "mainCalls": 108,
+      "mainTrisK": 557.0,
+      "avgCalls": 168,
+      "geoms": 183,
+      "tex": 55,
+      "heapMB": 64.4
+    },
+    {
+      "name": "p101_assembled",
+      "fps": 60,
+      "avgMs": 16.67,
+      "p95Ms": 17.5,
+      "worstMs": 17.6,
+      "mainCalls": 90,
+      "mainTrisK": 451.8,
+      "avgCalls": 138,
+      "geoms": 183,
+      "tex": 55,
+      "heapMB": 66.5
+    },
+    {
+      "name": "p101_close",
+      "fps": 60,
+      "avgMs": 16.67,
+      "p95Ms": 17.4,
+      "worstMs": 17.5,
+      "mainCalls": 90,
+      "mainTrisK": 451.8,
+      "avgCalls": 138,
+      "geoms": 183,
+      "tex": 55,
+      "heapMB": 63.1
+    },
+    {
+      "name": "p101_internal",
+      "fps": 60,
+      "avgMs": 16.67,
+      "p95Ms": 17.4,
+      "worstMs": 17.6,
+      "mainCalls": 129,
+      "mainTrisK": 467.1,
+      "avgCalls": 185,
+      "geoms": 204,
+      "tex": 56,
+      "heapMB": 68.3
+    },
+    {
+      "name": "p101_exploded",
+      "fps": 60,
+      "avgMs": 16.67,
+      "p95Ms": 17.6,
+      "worstMs": 17.7,
+      "mainCalls": 110,
+      "mainTrisK": 452.7,
+      "avgCalls": 158,
+      "geoms": 215,
+      "tex": 61,
+      "heapMB": 67.0
+    },
+    {
+      "name": "sensors_on",
+      "fps": 60,
+      "avgMs": 16.67,
+      "p95Ms": 17.3,
+      "worstMs": 17.6,
+      "mainCalls": 110,
+      "mainTrisK": 452.7,
+      "avgCalls": 158,
+      "geoms": 215,
+      "tex": 61,
+      "heapMB": 70.3
+    },
+    {
+      "name": "workspace_open",
+      "fps": 60,
+      "avgMs": 16.66,
+      "p95Ms": 17.2,
+      "worstMs": 17.7,
+      "mainCalls": 110,
+      "mainTrisK": 452.7,
+      "avgCalls": 158,
+      "geoms": 215,
+      "tex": 61,
+      "heapMB": 69.9
+    },
+    {
+      "name": "alerts_tab_scenario_B",
+      "fps": 54.5,
+      "avgMs": 18.33,
+      "p95Ms": 17.7,
+      "worstMs": 65.9,
+      "mainCalls": 110,
+      "mainTrisK": 452.7,
+      "avgCalls": 158,
+      "geoms": 215,
+      "tex": 61,
+      "heapMB": 66.1,
+      "openAlerts": 2,
+      "overall": "INSPECTION_REQUIRED"
+    },
+    {
+      "name": "chart_with_thresholds",
+      "fps": 60,
+      "avgMs": 16.67,
+      "p95Ms": 17.5,
+      "worstMs": 17.7,
+      "mainCalls": 111,
+      "mainTrisK": 452.7,
+      "avgCalls": 159,
+      "geoms": 216,
+      "tex": 62,
+      "heapMB": 66.5
+    }
+  ],
+  "phase6": [
+    {
+      "name": "entrance",
+      "fps": 60.5,
+      "avgMs": 16.54,
+      "p95Ms": 17.3,
+      "mainCalls": 138,
+      "mainTrisK": 513.4,
+      "geoms": 163,
+      "tex": 60,
+      "heapMB": 87.9
+    },
+    {
+      "name": "overview",
+      "fps": 60.2,
+      "avgMs": 16.62,
+      "p95Ms": 17.5,
+      "mainCalls": 166,
+      "mainTrisK": 596.8,
+      "geoms": 194,
+      "tex": 60,
+      "heapMB": 75.4
+    },
+    {
+      "name": "p101_assembled",
+      "fps": 60.7,
+      "avgMs": 16.48,
+      "p95Ms": 17.1,
+      "mainCalls": 206,
+      "mainTrisK": 735.5,
+      "geoms": 194,
+      "tex": 60,
+      "heapMB": 90.4
+    },
+    {
+      "name": "p101_internal",
+      "fps": 60.6,
+      "avgMs": 16.51,
+      "p95Ms": 16.9,
+      "mainCalls": 135,
+      "mainTrisK": 479.2,
+      "geoms": 212,
+      "tex": 60,
+      "heapMB": 89.4
+    },
+    {
+      "name": "p101_cutaway",
+      "fps": 60.2,
+      "avgMs": 16.62,
+      "p95Ms": 17.2,
+      "mainCalls": 129,
+      "mainTrisK": 476.2,
+      "geoms": 212,
+      "tex": 60,
+      "heapMB": 82.1
+    },
+    {
+      "name": "p101_exploded",
+      "fps": 60.2,
+      "avgMs": 16.62,
+      "p95Ms": 17.3,
+      "mainCalls": 228,
+      "mainTrisK": 743.8,
+      "geoms": 215,
+      "tex": 61,
+      "heapMB": 75.2
+    },
+    {
+      "name": "telemetry_dashboard",
+      "fps": 60.4,
+      "avgMs": 16.57,
+      "p95Ms": 17.6,
+      "mainCalls": 206,
+      "mainTrisK": 735.5,
+      "geoms": 215,
+      "tex": 61,
+      "heapMB": 91.4
+    },
+    {
+      "name": "alert_center",
+      "fps": 60.1,
+      "avgMs": 16.64,
+      "p95Ms": 17.4,
+      "mainCalls": 111,
+      "mainTrisK": 466.6,
+      "geoms": 215,
+      "tex": 61,
+      "heapMB": 86.8
+    },
+    {
+      "name": "assessment_workspace",
+      "fps": 60.4,
+      "avgMs": 16.56,
+      "p95Ms": 17.4,
+      "mainCalls": 111,
+      "mainTrisK": 466.6,
+      "geoms": 215,
+      "tex": 61,
+      "heapMB": 76.9
+    },
+    {
+      "name": "assessment_with_annotations",
+      "fps": 60.5,
+      "avgMs": 16.52,
+      "p95Ms": 17.3,
+      "mainCalls": 228,
+      "mainTrisK": 743.8,
+      "geoms": 216,
+      "tex": 66,
+      "heapMB": 84.7
+    },
+    {
+      "name": "assessment_internal_annotations",
+      "fps": 60.2,
+      "avgMs": 16.6,
+      "p95Ms": 17.4,
+      "mainCalls": 163,
+      "mainTrisK": 480.1,
+      "geoms": 216,
+      "tex": 69,
+      "heapMB": 92.9
+    }
+  ],
+  "assessmentIO": {
+    "saveMs": 0.1,
+    "loadMs": 1.1,
+    "annotationCount": 8
+  },
+  "comparisonNotes": [
+    "Steady ~60 FPS at all Phase 6 harness points including assessment workspace and annotated views.",
+    "Annotation markers add a small texture count (61\u219266\u201369) when multiple CanvasTexture badges are active.",
+    "Assessment DOM UI does not add WebGL draw calls versus Alert Center.",
+    "Save/load of an open assessment was sub-2 ms in this session (IndexedDB)."
+  ],
+  "leakTest": {
+    "status": "PASSED",
+    "harness": "docs/perf/phase6-leak-harness.js",
+    "wallSeconds": 7.7,
+    "cycles": 40,
+    "assessmentsCreated": 8,
+    "before": {
+      "geoms": 216,
+      "tex": 69,
+      "heapMB": 87.5,
+      "serviceListeners": 6,
+      "historyMax": 120,
+      "conditionListeners": 6,
+      "alertListeners": 2
+    },
+    "after": {
+      "geoms": 216,
+      "tex": 62,
+      "heapMB": 73.3,
+      "serviceListeners": 6,
+      "historyMax": 120,
+      "conditionListeners": 6,
+      "alertListeners": 2
+    },
+    "heapDeltaMB": -14.2,
+    "notes": [
+      "Geometry count unchanged",
+      "Telemetry/condition/alert listeners stable",
+      "History remained bounded",
+      "Heap decreased over the short stress window"
+    ]
+  },
+  "screenshots": {
+    "status": "COMPLETE",
+    "count": 22,
+    "directory": "docs/screenshots/phase6/",
+    "note": "Desktop Chromium CDP captures; VR images are canvas exports, not headset. Capture helper: docs/perf/phase6-capture.mjs"
+  }
+}
