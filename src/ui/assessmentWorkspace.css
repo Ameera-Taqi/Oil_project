@@ -1,6 +1,8 @@
 .eo-assessment { display: grid; gap: .6rem; color: #d6e0e9; overflow-wrap: anywhere; }
 .eo-assessment .asm-notice { display: grid; gap: .25rem; padding: .65rem .75rem; background: #30291c; color: #f3d9a1; border-left: 3px solid #d9a441; border-radius: 4px; font: 600 10px/1.45 ui-monospace, monospace; }
 .eo-assessment .asm-notice strong { font-size: 11px; }
+.eo-assessment .asm-notice-critical { background: #3a1d1d; color: #ffd0d0; border-left-color: #e35d5d; }
+.eo-assessment .asm-storage-critical { color: #ffb4b4; font-weight: 700; max-width: 42rem; }
 .eo-assessment .asm-meta { display: flex; justify-content: space-between; gap: .5rem; align-items: baseline; color: #98e3cc; font: 600 11px/1.3 ui-monospace, monospace; }
 .eo-assessment nav { display: flex; flex-wrap: wrap; gap: 4px; }
 .eo-assessment button { font: 600 12px/1.25 system-ui, sans-serif; color: #e0eaf2; border: 1px solid #344858; background: #182734; border-radius: 5px; padding: .45rem .6rem; cursor: pointer; }

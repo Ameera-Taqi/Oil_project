@@ -1,4 +1,5 @@
-import { describe, expect, it } from 'vitest';
+import 'fake-indexeddb/auto';
+import { afterEach, describe, expect, it } from 'vitest';
 import { createMemoryAssessmentRepository, encodeAssessmentBackup } from '../src/providers/assessment/assessmentRepository';
 import { createIndexedDbAssessmentRepository } from '../src/providers/assessment/indexedDbAssessmentRepository';
 import { createAssessmentService } from '../src/services/assessmentService';
@@ -6,6 +7,19 @@ import { createAssessmentService } from '../src/services/assessmentService';
 const manual = { assetId: 'P-101', equipmentTag: 'P-101', equipmentName: 'Pump', title: 'Review pump', purpose: 'Review mounting' };
 const evidence = { assetId: manual.assetId, providerTimeMs: 99, configVersion: 'demo-v1',
   dataSource: { providerId: 'fx', kind: 'fixture', isSimulated: false }, limitations: ['Fixture data'] };
+
+async function resetIndexedDb(name = 'ecooil-assessments') {
+  await new Promise<void>((resolve, reject) => {
+    const request = indexedDB.deleteDatabase(name);
+    request.onsuccess = () => resolve();
+    request.onerror = () => reject(request.error);
+    request.onblocked = () => resolve();
+  });
+}
+
+afterEach(async () => {
+  await resetIndexedDb();
+});
 
 describe('assessment repository contract', () => {
   it('distinguishes session-only storage and returns detached data', async () => {
@@ -61,13 +75,23 @@ describe('assessment repository contract', () => {
     expect(await target.get(b.id)).toEqual(b);
   });
 
-  it.skipIf(typeof indexedDB !== 'undefined')('reports unavailable IndexedDB and does not fall back on writes', async () => {
-    const repo = createIndexedDbAssessmentRepository();
-    expect(await repo.init()).toMatchObject({ backend: 'indexeddb', available: false, persistent: false, message: expect.stringMatching(/unavailable/i) });
-    await expect(repo.importBackup(encodeAssessmentBackup([]))).rejects.toThrow(/unavailable/i);
+  it('reports unavailable IndexedDB and does not fall back on writes', async () => {
+    const original = globalThis.indexedDB;
+    // Simulate environments where IndexedDB is missing (private mode / unsupported hosts).
+    Object.defineProperty(globalThis, 'indexedDB', { configurable: true, writable: true, value: undefined });
+    try {
+      const repo = createIndexedDbAssessmentRepository();
+      expect(await repo.init()).toMatchObject({
+        backend: 'indexeddb', available: false, persistent: false, message: expect.stringMatching(/unavailable/i),
+      });
+      await expect(repo.importBackup(encodeAssessmentBackup([]))).rejects.toThrow(/unavailable/i);
+    } finally {
+      Object.defineProperty(globalThis, 'indexedDB', { configurable: true, writable: true, value: original });
+    }
   });
 
-  it.skipIf(typeof indexedDB === 'undefined')('commits IndexedDB revisions and aborts conflicting multi-record imports', async () => {
+  it('commits IndexedDB revisions and aborts conflicting multi-record imports', async () => {
+    await resetIndexedDb();
     const repo = createIndexedDbAssessmentRepository();
     expect(await repo.init()).toMatchObject({ backend: 'indexeddb', available: true, persistent: true });
     const s = createAssessmentService({ repository: repo });
@@ -86,6 +110,8 @@ describe('assessment repository contract', () => {
     expect(await repo.list({ search: doc.reference })).toContainEqual(expect.objectContaining({ id: doc.id }));
     await s.archive(doc.id);
     await expect(repo.update(next)).rejects.toThrow(/read-only/);
-    expect(JSON.parse(await repo.exportBackup()).assessments).toContainEqual(expect.objectContaining({ id: doc.id, status: 'ARCHIVED' }));
+    expect(JSON.parse(await repo.exportBackup()).assessments).toContainEqual(
+      expect.objectContaining({ id: doc.id, status: 'ARCHIVED' }),
+    );
   });
 });

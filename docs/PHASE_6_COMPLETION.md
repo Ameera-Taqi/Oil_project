@@ -1,7 +1,8 @@
 # EcoOil — Phase 6 Completion Report: Virtual Maintenance Assessment (`P-101`)
 
 - **Software implementation status:** **COMPLETED & DESKTOP-VERIFIED** (core workflow; `checkpoint/phase6-rc1`, tag `phase6-rc1`)
-- **Automated validation:** **PASSED** — `eslint .`, `tsc --noEmit`, `vitest run` **151 / 151 tests** (+ 1 skipped IndexedDB-in-Node), `vite build`, assets validate unchanged
+- **Automated validation:** **PASSED** — `eslint .`, `tsc --noEmit`, `vitest run` (Phase 6 RC: **151 / 151** + 1 skipped IndexedDB-in-Node; see `PHASE_6_CLOSURE.md` for IndexedDB enablement), `vite build`, assets validate unchanged
+- **Phase 6 closure:** see `docs/PHASE_6_CLOSURE.md` / `checkpoint/phase6-closure` (tag `phase6-rc1` preserved)
 - **Physical Meta Quest status (Phases 2–6):** **PENDING OWNER HARDWARE VALIDATION**
 - **Phase 7:** **not started** — awaiting owner review and approval
 
@@ -120,13 +121,13 @@ Physical Quest: **PENDING OWNER HARDWARE VALIDATION**.
 
 ## 8. Stress / Leak
 
-Harness: `docs/perf/phase6-leak-harness.js` (served as `/phase6-leak-harness.js`). Results merged into `phase6-after.json` when the browser run completes (geometry/listener stability expected; heap delta recorded).
+Harness: `docs/perf/phase6-leak-harness.js` (canonical under `docs/perf/`; **not** shipped in `public/`/`dist/` by default — see `docs/perf/README_HARNESSES.md`). Results merged into `phase6-after.json` when the browser run completes (geometry/listener stability expected; heap delta recorded).
 
 ---
 
 ## 9. Screenshots
 
-Directory: `docs/screenshots/phase6/` — **22 desktop captures** (Chromium CDP and VR panel canvas exports). Not physical headset captures.
+Directory: `docs/screenshots/phase6/` — **22 captures COMPLETE** (19+1 full desktop Chromium/CDP at 1440×900; 2 VR panel canvas exports at 1024×896). Not physical headset captures. See `PHASE_6_CLOSURE.md` §4.4.
 
 | # | File | Shows |
 | --- | --- | --- |
@@ -175,10 +176,11 @@ No public tunnel started for Phase 6. Nothing deployed. Nothing pushed.
 
 ## 12. Known Limitations
 
-- Full 22 UI screenshot set incomplete until the IDE browser window can paint (or headless Chrome is available)
+- Screenshot set is complete (22 files); VR items are panel canvas exports, not headset photos — reconciled in `PHASE_6_CLOSURE.md`
 - VR free-text keyboard not claimed; templates used in XR
-- Assessments are origin-local (IndexedDB); tunnel hostname changes storage origin
+- Assessments are origin-local (IndexedDB); tunnel hostname changes storage origin; memory fallback warns and requires JSON backup
 - Headset comfort / controller flows untested on device
+- Perf/leak harnesses are measurement-only (`docs/perf/`); copy into `public/` only for harness runs
 
 ---
 

@@ -125,7 +125,11 @@ let assessmentStorage = await assessmentRepository.init();
 if (!assessmentStorage.available) {
   const reason = assessmentStorage.message;
   assessmentRepository = createMemoryAssessmentRepository();
-  assessmentStorage = { ...await assessmentRepository.init(), message: `Session memory only. ${reason}` };
+  assessmentStorage = {
+    ...await assessmentRepository.init(),
+    message: `WARNING: IndexedDB unavailable — session memory only (lost on close/reload). Export a JSON backup. ${reason}`,
+  };
+  console.warn('[EcoOil] Assessment persistence unavailable; using session memory only.', reason);
 }
 const assessment = createAssessmentService({ repository: assessmentRepository, catalog });
 

@@ -1,6 +1,7 @@
 import { OBSERVATION_TEMPLATES } from '../config/assessment/observationTemplates';
 import {
-  ASSESSMENT_COMPLETION_NOTICE, ASSESSMENT_LOCAL_STORAGE_NOTICE, ASSESSMENT_PHYSICAL_VERIFICATION_NOTICE,
+  ASSESSMENT_COMPLETION_NOTICE, ASSESSMENT_LOCAL_STORAGE_NOTICE, ASSESSMENT_MEMORY_FALLBACK_NOTICE,
+  ASSESSMENT_PHYSICAL_VERIFICATION_NOTICE,
   ASSESSMENT_PRIORITY_NOTICE, CAPTURED_EVIDENCE_NOTICE, ILLUSTRATIVE_LIMITS_NOTICE,
   SIMULATED_TELEMETRY_NOTICE, VIRTUAL_PRELIMINARY_ASSESSMENT_NOTICE,
 } from '../config/assessment/disclaimers';
@@ -66,17 +67,27 @@ export function createAssessmentWorkspace(o: AssessmentWorkspaceOptions) {
   const root = node('div', '', 'eo-assessment');
   // Keep movement and site shortcuts out of form fields, including multiline notes.
   root.addEventListener('keydown', e => { if ((e.target as Element).matches('input, textarea, select')) e.stopPropagation(); });
+  const sessionOnly = o.storage?.persistent === false;
   const banner = node('div', '', 'asm-notice');
   banner.append(node('strong', VIRTUAL_PRELIMINARY_ASSESSMENT_NOTICE),
     node('span', `${SIMULATED_TELEMETRY_NOTICE} · ${ILLUSTRATIVE_LIMITS_NOTICE}`));
+  const memoryBanner = node('div', '', 'asm-notice asm-notice-critical');
+  memoryBanner.setAttribute('role', 'alert');
+  if (sessionOnly) {
+    memoryBanner.append(
+      node('strong', 'SESSION MEMORY ONLY — NOT DURABLE STORAGE'),
+      node('span', ASSESSMENT_MEMORY_FALLBACK_NOTICE),
+    );
+  }
   const meta = node('div', '', 'asm-meta'), nav = node('nav'), body = node('div', '', 'asm-body');
   nav.setAttribute('aria-label', 'Assessment sections');
   const feedback = node('div', '', 'asm-feedback'), save = node('span');
   feedback.setAttribute('role', 'status');
-  const storage = node('small', o.storage?.persistent === false
-    ? 'Session memory only · export a backup before leaving.' : o.storage?.message ?? 'Assessment storage');
+  const storage = node('small', sessionOnly
+    ? ASSESSMENT_MEMORY_FALLBACK_NOTICE : o.storage?.message ?? 'Assessment storage');
+  if (sessionOnly) storage.classList.add('asm-storage-critical');
   meta.append(storage, save);
-  root.append(banner, meta, feedback, nav, body); o.container.append(root);
+  root.append(banner, ...(sessionOnly ? [memoryBanner] : []), meta, feedback, nav, body); o.container.append(root);
   let active = false, disposed = false, busy = false;
   let doc: MaintenanceAssessment | null = null, tab: Tab = 'Overview';
   let renderedId = '', renderedStatus = '', lastTab: Tab | null = null;
@@ -96,8 +107,15 @@ export function createAssessmentWorkspace(o: AssessmentWorkspaceOptions) {
   }
   function saveState() {
     const s = service.store.getState();
-    save.textContent = s.activeAssessmentId ? `${humanize(s.saveStatus)}${s.dirty ? ' •' : ''}` : '';
-    save.title = s.lastSavedAtMs === null ? '' : `Last saved: ${time(s.lastSavedAtMs)}`;
+    if (!s.activeAssessmentId) { save.textContent = ''; save.title = ''; return; }
+    const status = humanize(s.saveStatus);
+    // Never present a memory-only write as durable device persistence.
+    save.textContent = sessionOnly
+      ? (s.saveStatus === 'saved' ? `held in session memory${s.dirty ? ' •' : ''}` : `${status} (session only)${s.dirty ? ' •' : ''}`)
+      : `${status}${s.dirty ? ' •' : ''}`;
+    save.title = sessionOnly
+      ? 'Session memory only — export a JSON backup before closing or reloading this page.'
+      : (s.lastSavedAtMs === null ? '' : `Last saved: ${time(s.lastSavedAtMs)}`);
     if (s.validationMessages.length) feedback.textContent = s.validationMessages.join(' · ');
   }
   function leavePlacement() {
@@ -152,11 +170,14 @@ export function createAssessmentWorkspace(o: AssessmentWorkspaceOptions) {
         feedback.textContent = `Imported ${count} assessment(s).`; render();
       });
     };
-    return card('Local backup', node('small', o.storage?.persistent === false ? storage.textContent! : ASSESSMENT_LOCAL_STORAGE_NOTICE),
+    return card('Local backup', node('small', sessionOnly ? ASSESSMENT_MEMORY_FALLBACK_NOTICE : ASSESSMENT_LOCAL_STORAGE_NOTICE),
       button('Export JSON backup', () => void act(async () => {
         const url = URL.createObjectURL(new Blob([await service.exportBackup()], { type: 'application/json' }));
         const a = node('a'); a.href = url; a.download = 'ecooil-assessments.json';
         a.click(); setTimeout(() => URL.revokeObjectURL(url), 1000);
+        feedback.textContent = sessionOnly
+          ? 'JSON backup downloaded. This is the durable copy — session memory alone will be lost on reload.'
+          : 'JSON backup downloaded.';
       })), button('Import JSON backup', () => input.click()), input);
   }
   function drawList() {

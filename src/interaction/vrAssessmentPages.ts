@@ -176,7 +176,11 @@ export class VrAssessmentPages {
     } else line('No assessment open. Select a record from the register.', 320);
     const error = this.o.service.store.getState().validationMessages.join(' · ');
     const status = this.pending ? 'Working…' : error || this.message;
-    if (status || this.o.sessionOnly) line([status, this.o.sessionOnly ? 'Session memory only · export a backup on desktop.' : ''].filter(Boolean).join(' · '), 803);
+    if (status || this.o.sessionOnly) {
+      line([status, this.o.sessionOnly
+        ? 'WARNING: session memory only — records lost on reload. Export JSON backup on desktop.'
+        : ''].filter(Boolean).join(' · '), 803);
+    }
   }
   dispose() { this.disposed = true; ++this.version; this.unsubs.forEach(u => u()); }
 }
