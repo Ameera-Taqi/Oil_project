@@ -158,6 +158,7 @@ export function createOverlay({
   onToggleSensors,
   onOpenTelemetry,
   onOpenAlerts,
+  onOpenAssessment,
   onReset,
   onToggleWalk,
   onToggleStats,
@@ -194,6 +195,8 @@ export function createOverlay({
   const alertsBadge = el('span', 'eo-badge');
   alertsBadge.hidden = true;
   alertsBtn.append(alertsBadge);
+  const assessBtn = button(ICON.inspect, 'Assess', 'Open virtual assessment (V) — physical verification required', onOpenAssessment ?? (() => {}));
+  assessBtn.setAttribute('aria-pressed', 'false');
 
   // Exploration & navigation
   const walk = button(ICON.walk, 'Walk', 'First-person walk mode (F): drag to look, W A S D to move', onToggleWalk);
@@ -239,6 +242,7 @@ export function createOverlay({
     sensorsBtn,
     telemetryBtn,
     alertsBtn,
+    assessBtn,
     sep(),
     walk,
     reset,
@@ -258,12 +262,13 @@ export function createOverlay({
       <li><b>P</b> Locate P-101 · <b>I</b> Inspect · <b>E</b> Explode · <b>S</b> Sensors · <b>T</b> Telemetry · <b>A</b> Alerts · <b>R</b> Entrance</li>
       <li><b>Telemetry</b> is simulated demonstration data, not live industrial data</li>
       <li><b>Alerts</b> are rule-based inspection indications with illustrative limits — not confirmed diagnoses</li>
+      <li><b>V · Assess</b>: create or resume a virtual assessment. Choose Place annotation, then click a component surface. Physical verification is required.</li>
       <li><b>Site Env</b> (or ← →): secondary flaring month simulation</li>
     </ul>
     <h3>Meta Quest WebXR Controls</h3>
     <ul>
       <li><b>Trigger</b>: select equipment, components, sensors & spatial UI</li>
-      <li><b>Right A</b>: toggle spatial inspection workspace (Inspection / Telemetry pages)</li>
+      <li><b>Right A</b>: toggle spatial workspace (Inspection / Telemetry / Alerts / Assessment). Use Trigger for pins and observation templates; enter free text on desktop.</li>
       <li><b>Right B</b>: return to main entrance</li>
       <li><b>Left Stick</b>: walk (click to boost) · <b>Right Stick</b>: turn (click: 30° snap)</li>
       <li><b>Left X</b>: diagnostics · <b>Left Y</b>: audio mute</li>
@@ -324,8 +329,9 @@ export function createOverlay({
       stats.setAttribute('aria-pressed', String(v));
       document.body.classList.toggle('eo-diag-open', v);
     },
-    syncTwinState(twinState, telemetryOpen = false, alertsOpen = false) {
-      inspectBtn.setAttribute('aria-pressed', String(twinState.workspaceOpen && !telemetryOpen && !alertsOpen));
+    syncTwinState(twinState, telemetryOpen = false, alertsOpen = false, assessmentOpen = false) {
+      inspectBtn.setAttribute('aria-pressed', String(twinState.workspaceOpen && !telemetryOpen && !alertsOpen && !assessmentOpen));
+      assessBtn.setAttribute('aria-pressed', String(assessmentOpen));
       telemetryBtn.setAttribute('aria-pressed', String(telemetryOpen));
       alertsBtn.setAttribute('aria-pressed', String(alertsOpen));
       explodeBtn.setAttribute('aria-pressed', String(twinState.mode === 'exploded'));

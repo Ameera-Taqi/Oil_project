@@ -4,7 +4,7 @@
     "module": "ESNext",
     "moduleResolution": "bundler",
     "lib": ["ES2023", "DOM", "DOM.Iterable"],
-    "types": ["node", "three"],
+    "types": ["node", "three", "vite/client"],
     "strict": true,
     "noImplicitOverride": true,
     "noUnusedLocals": true,

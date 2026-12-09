@@ -26,10 +26,11 @@ import {
 import type { TwinStore } from '../services/twinStore';
 
 export interface PickTargetMetadata {
-  readonly kind: 'component' | 'sensor' | 'locator' | 'ui-panel';
+  readonly kind: 'component' | 'sensor' | 'locator' | 'ui-panel' | 'annotation';
   readonly assetId: string;
   readonly componentId?: string;
   readonly sensorId?: string;
+  readonly annotationId?: string;
   readonly action?: string;
 }
 
@@ -248,6 +249,17 @@ export class InteractiveAssetRig {
       }
     }
     return out;
+  }
+
+  /** Component frame for the displayed instance; a hidden/unloaded frame must never produce a pin. */
+  public getVisibleComponentNode(componentId: string): THREE.Object3D | null {
+    const node = (this.replicaRoot.visible ? this.replicaComponents : this.installedComponents).get(componentId)?.node;
+    if (!node) return null;
+    for (let ancestor: THREE.Object3D | null = node; ancestor; ancestor = ancestor.parent) {
+      if (!ancestor.visible) return null;
+    }
+    node.updateWorldMatrix(true, false);
+    return node;
   }
 
   /** World bounding centre of a component in the currently active presentation (installed or replica). */

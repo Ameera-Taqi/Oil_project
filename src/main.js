@@ -35,6 +35,13 @@ import { DEFAULT_TELEMETRY_SERVICE_CONFIG } from './services/telemetryConfig.ts'
 import { createTelemetryService, withFreshnessTimeouts } from './services/telemetryService.ts';
 import { DEMO_P101_V1 } from './config/monitoring/index.ts';
 import { createConditionMonitoringEngine } from './services/conditionMonitoringEngine.ts';
+import { createIndexedDbAssessmentRepository } from './providers/assessment/indexedDbAssessmentRepository.ts';
+import { createMemoryAssessmentRepository } from './providers/assessment/assessmentRepository.ts';
+import { createAssessmentService } from './services/assessmentService.ts';
+import { buildAssessmentSensorSnapshot } from './services/assessmentEvidence.ts';
+import { worldToLocal } from './services/annotationTransforms.ts';
+import { AnnotationMarkers } from './interaction/annotationMarkers.ts';
+import { observeAssessment } from './ui/assessmentPresentation.ts';
 
 const params = new URLSearchParams(location.search);
 const profile = pickProfile();
@@ -63,7 +70,8 @@ const camera = new THREE.PerspectiveCamera(DESKTOP_START.fov, window.innerWidth 
 
 // Named viewpoints (heights are above local ground): ?view=<name>, ?asset=P-101, window.ecoOil.setView(name)
 const requestedAsset = params.get('asset')?.toUpperCase() ?? null;
-const view = params.get('view') ?? (requestedAsset === 'P-101' ? 'p101' : null);
+const assessmentLink = params.get('panel') === 'assessment' || params.has('assessment');
+const view = params.get('view') ?? (requestedAsset === 'P-101' || assessmentLink ? 'p101' : null);
 const VIEWS = {
   default: DESKTOP_START,
   spawn: { pos: [SPAWN.x, 1.65, SPAWN.z], target: [SPAWN_LOOK_AT.x, 1.65, SPAWN_LOOK_AT.z] },
@@ -112,6 +120,14 @@ diagnostics.info.extra.profile = `${profile.name} (${DEVICE})`;
 // ------------------------------------------------------------------ Digital Twin domain & store (Phase 3)
 const catalog = createStaticAssetCatalogProvider();
 const twinStore = createTwinStore(catalog);
+let assessmentRepository = createIndexedDbAssessmentRepository();
+let assessmentStorage = await assessmentRepository.init();
+if (!assessmentStorage.available) {
+  const reason = assessmentStorage.message;
+  assessmentRepository = createMemoryAssessmentRepository();
+  assessmentStorage = { ...await assessmentRepository.init(), message: `Session memory only. ${reason}` };
+}
+const assessment = createAssessmentService({ repository: assessmentRepository, catalog });
 
 // ------------------------------------------------------------------ telemetry composition root (Phase 4)
 // The only place that knows the concrete provider. Everything else depends on TelemetryService,
@@ -137,6 +153,35 @@ const conditionEngine = createConditionMonitoringEngine({
   catalog,
   config: DEMO_P101_V1,
 });
+// Freeze provider time, rule version, run provenance and bounded histories at the explicit user action.
+// The alert keeps its OWN historical run/config even when starting from an older, resolved indication.
+function buildEvidenceFromLive(alert = null) {
+  const state = telemetryService.getState();
+  if (!state.source) throw new Error('Telemetry is not available for evidence capture.');
+  const config = conditionEngine.getConfiguration() ?? DEMO_P101_V1;
+  const snapshots = telemetryService.getSnapshots();
+  const limitations = ['Simulated readings and illustrative limits do not establish physical equipment condition.'];
+  if (alert && (alert.configVersion !== config.version.version || alert.runKey !== conditionEngine.getDiagnostics().runKey))
+    limitations.push('Current sensor capture is from a different run or rule configuration than the referenced alert.');
+  if (snapshots.some(s => s.availability !== 'available')) limitations.push('Unavailable readings are gaps, not current values.');
+  return {
+    assetId: telemetryService.assetId, providerTimeMs: state.referenceTimeMs, capturedAtMs: Date.now(),
+    configVersion: config.version.version, dataSource: state.source,
+    simulation: snapshots.find(s => s.latest?.simulation)?.latest.simulation ?? null,
+    sensors: snapshots.map(snapshot => buildAssessmentSensorSnapshot({
+      snapshot, definition: catalog.getSensorById(snapshot.sensorId),
+      history: telemetryService.getHistory(snapshot.sensorId),
+      thresholdBands: conditionEngine.getThresholdRule(snapshot.sensorId)?.bands ?? [],
+      thresholdText: conditionEngine.getState().sensors.get(snapshot.sensorId)?.thresholdText ?? null,
+    })),
+    inspectionAreas: config.inspectionAreas.filter(area => alert?.inspectionAreaIds.includes(area.id)), limitations,
+  };
+}
+async function startAlertAssessment(alert, forceNew = false) {
+  const input = { alert, evidence: buildEvidenceFromLive(alert) };
+  return forceNew ? { kind: 'created', assessment: await assessment.createFromAlertForceNew(input) }
+    : assessment.createFromAlert(input);
+}
 window.addEventListener('pagehide', () => {
   conditionEngine.dispose();
   telemetryService.dispose();
@@ -189,6 +234,18 @@ let walk = createWalkBlockers([]);
 let ambience = null;
 let twinRig = null;
 let spatialMarkers = null;
+let annotationMarkers = null;
+let activeAssessment = null;
+const unsubscribeRecord = observeAssessment(assessment, doc => {
+  activeAssessment = doc;
+  annotationMarkers?.setAnnotations(doc?.annotations ?? []);
+}, assessmentError);
+const unsubscribeSession = assessment.store.subscribe((s, prev) => {
+  annotationMarkers?.setSelected(s.selectedAnnotationId);
+  if (s.mode === 'place_annotation' && prev.mode !== s.mode && twinRig && !renderer.xr.isPresenting
+    && Math.hypot(camera.position.x - P101_LOOK_TARGET.x, camera.position.z - P101_LOOK_TARGET.z) > 18)
+    goToP101({ openWorkspace: true });
+});
 let vrSpatialPanel = null;
 let twinPicker = null;
 
@@ -255,6 +312,7 @@ loadKit(renderer, (e) => {
       groundAt,
       telemetry: telemetryUi,
       monitoring: conditionEngine,
+      assessment, assessmentStorage, startAlertAssessment,
       onLocateAlert: (alert) => {
         spatialMarkers?.setHighlightedAlert(alert.id);
         if (alert.sensorIds[0] && catalog.getSensorById(alert.sensorIds[0])) {
@@ -266,6 +324,9 @@ loadKit(renderer, (e) => {
       },
     });
 
+    annotationMarkers = new AnnotationMarkers(scene, twinRig);
+    annotationMarkers.setAnnotations(activeAssessment?.annotations ?? []);
+    annotationMarkers.setSelected(assessment.store.getState().selectedAnnotationId);
     twinPicker = new PointerAndXrPicker({
       renderer,
       camera,
@@ -273,6 +334,13 @@ loadKit(renderer, (e) => {
       store: twinStore,
       rig: twinRig,
       markers: spatialMarkers,
+      annotationMarkers, placingAnnotation: () => assessment.store.getState().mode === 'place_annotation',
+      onPlaceAnnotation: placeAnnotation,
+      onSelectAnnotation: id => {
+        assessment.store.selectAnnotation(id);
+        void openAssessment();
+        workspace.assessmentPane.showAnnotations();
+      },
       vrPanel: vrSpatialPanel,
       controllers: xrControllers,
       onFocusP101: () => goToP101({ openWorkspace: true }),
@@ -309,14 +377,16 @@ loadKit(renderer, (e) => {
       }
       const reqSensor = params.get('sensor')?.toUpperCase();
       if (reqSensor && catalog.getSensorById(reqSensor)) twinStore.selectSensor(reqSensor);
-      if (params.get('panel') === 'telemetry') openTelemetry();
-      if (params.get('panel') === 'alerts') openAlerts();
-      if (params.get('panel') === 'rules') {
+      if (!assessmentLink && params.get('panel') === 'telemetry') openTelemetry();
+      if (!assessmentLink && params.get('panel') === 'alerts') openAlerts();
+      if (!assessmentLink && params.get('panel') === 'rules') {
         if (!twinStore.getState().workspaceOpen) twinStore.toggleWorkspace('P-101');
         workspace.setTab('rules');
       }
     }
 
+    if (workspace.getTab() === 'assessment' && twinStore.getState().workspaceOpen)
+      vrSpatialPanel.setPage(assessment.store.getState().activeAssessmentId ? 'assessment' : 'assessment_list');
     flare = createFlare(oilfield.flareTip);
     scene.add(flare.group);
     setMonth(current);
@@ -386,6 +456,8 @@ loadKit(renderer, (e) => {
           asset: conditionEngine.getState().asset,
         }),
       },
+      assessment: { service: assessment, store: assessment.store, storage: assessmentStorage, openAssessment,
+        buildEvidenceFromLive, startAlertAssessment, markers: annotationMarkers },
       diagnostics,
       camera,
       orbit,
@@ -595,6 +667,12 @@ const workspace = createInspectionWorkspace({
   onFocusEquipment: (mode) => goToP101({ openWorkspace: true, mode }),
   telemetry: telemetryUi,
   monitoring: conditionEngine,
+  assessment, assessmentStorage, startAlertAssessment, onMarkerFilter: id => annotationMarkers?.setFilter(id),
+  onStartAssessmentFromEquipment: async () => {
+    await openAssessment();
+    workspace.assessmentPane.createManual();
+  },
+  onCaptureEvidence: id => assessment.captureAdditionalEvidence(id, buildEvidenceFromLive()),
   onLocateAlert: (alert) => {
     if (!twinStore.getState().workspaceOpen) twinStore.toggleWorkspace('P-101');
     spatialMarkers?.setHighlightedAlert(alert.id);
@@ -610,8 +688,58 @@ const workspace = createInspectionWorkspace({
     overlay?.syncTwinState(
       twinStore.getState(),
       twinStore.getState().workspaceOpen && tab === 'telemetry',
-      twinStore.getState().workspaceOpen && tab === 'alerts'
+      twinStore.getState().workspaceOpen && tab === 'alerts',
+      twinStore.getState().workspaceOpen && tab === 'assessment'
     ),
+});
+
+function assessmentError(error) {
+  workspace.assessmentPane?.showError(error);
+  vrSpatialPanel?.showAssessmentError(error);
+}
+async function openAssessment(id = null) {
+  if (!twinStore.getState().workspaceOpen) twinStore.toggleWorkspace('P-101');
+  workspace.setTab('assessment');
+  if (id) {
+    try {
+      const currentId = assessment.store.getState().activeAssessmentId;
+      if (currentId && currentId !== id) await assessment.flushDraft(currentId);
+      await assessment.open(id);
+    } catch (error) { assessmentError(error); }
+  }
+  vrSpatialPanel?.setPage(assessment.store.getState().activeAssessmentId ? 'assessment' : 'assessment_list');
+  vrSpatialPanel?.syncVisibility();
+}
+let placing = false;
+async function placeAnnotation(componentId, worldHit) {
+  const session = assessment.store.getState();
+  const frame = twinRig?.getVisibleComponentNode(componentId);
+  if (placing || !frame || !session.activeAssessmentId || session.mode !== 'place_annotation') return;
+  placing = true;
+  try {
+    const component = catalog.getComponentById(componentId);
+    const doc = await assessment.addAnnotation(session.activeAssessmentId, {
+      anchor: { componentId, localPosition: worldToLocal(worldHit, frame.matrixWorld.elements) },
+      title: component?.name ?? componentId, text: '', category: 'general', priority: 'NOT_ASSIGNED',
+      sensorId: null, inspectionPointId: session.selectedInspectionPointId,
+    });
+    if (assessment.store.getState().activeAssessmentId === doc.id) {
+      assessment.store.setMode('review');
+      assessment.store.selectAnnotation(doc.annotations.at(-1).id);
+    }
+  } catch (error) { assessmentError(error); }
+  finally { placing = false; }
+}
+function flushAssessment() {
+  const id = assessment.store.getState().activeAssessmentId;
+  if (id) assessment.flushDraft(id)?.catch(assessmentError);
+}
+document.addEventListener('visibilitychange', () => { if (document.hidden) flushAssessment(); });
+window.addEventListener('pagehide', event => {
+  flushAssessment();
+  if (!event.persisted) {
+    unsubscribeRecord(); unsubscribeSession(); annotationMarkers?.dispose(); vrSpatialPanel?.dispose(); twinPicker?.dispose(); workspace.dispose();
+  }
 });
 
 /** Open the P-101 workspace on the Telemetry tab (desktop) / Telemetry page (VR); toggles closed if already there. */
@@ -654,6 +782,8 @@ function updateTelemetryDiagnostics() {
   const asset = conditionEngine.getState().asset;
   const ad = conditionEngine.alerts.getDiagnostics();
   diagnostics.info.extra.monitoring = `${cd.configVersion} · ${asset?.overallSeverity ?? '—'} · open ${ad.openAlerts} (unack ${asset?.unacknowledgedAlertCount ?? 0}) · cycle ${cd.lastCycleCostMs} ms · samples ${cd.samplesProcessed}`;
+  const session = assessment.store.getState();
+  diagnostics.info.extra.assessment = `${assessmentStorage.backend} · ${activeAssessment?.reference ?? 'no record'} · ${session.mode} · ${session.saveStatus}`;
   overlay?.setAlertCount?.(asset?.unacknowledgedAlertCount ?? 0);
 }
 setInterval(updateTelemetryDiagnostics, 1000);
@@ -705,6 +835,7 @@ const overlay = createOverlay({
       if (dist > 18) goToP101({ openWorkspace: true });
     }
   },
+  onOpenAssessment: () => void openAssessment(),
   onReset: resetView,
   onToggleWalk: toggleWalk,
   onToggleStats: () => {
@@ -716,7 +847,8 @@ const overlay = createOverlay({
 
 twinStore.subscribe((st) => {
   const tab = workspace.getTab();
-  overlay.syncTwinState(st, st.workspaceOpen && tab === 'telemetry', st.workspaceOpen && tab === 'alerts');
+  overlay.syncTwinState(st, st.workspaceOpen && tab === 'telemetry', st.workspaceOpen && tab === 'alerts', st.workspaceOpen && tab === 'assessment');
+  if (!st.workspaceOpen && assessment.store.getState().mode === 'place_annotation') assessment.store.setMode('review');
   diagnostics.info.extra.twin = `P-101 mode=${st.mode} explode=${Math.round(st.explodeFactor * 100)}% internals=${st.internalsLoadState}`;
 });
 
@@ -728,6 +860,8 @@ function setMonth(i) {
   flare?.setSize(0.15 + 0.85 * ((months[current].total - minTotal) / (maxTotal - minTotal)));
 }
 setMonth(0);
+// The register and stored evidence are usable even while the 3D kit is still loading.
+if (assessmentLink) void openAssessment(params.get('assessment'));
 
 window.addEventListener('keydown', (e) => {
   if (e.target instanceof HTMLInputElement) return;
@@ -749,6 +883,7 @@ window.addEventListener('keydown', (e) => {
   if (e.key === 'r' || e.key === 'R') resetView();
   if ((e.key === 't' || e.key === 'T') && !desktopWalk.active) openTelemetry();
   if ((e.key === 'a' || e.key === 'A') && !desktopWalk.active) openAlerts();
+  if (e.key.toLowerCase() === 'v' && !e.metaKey && !e.ctrlKey) void openAssessment();
   if (e.key === 'f' || e.key === 'F') toggleWalk();
   if (e.key === '`') {
     diagnostics.setVisible(!diagnostics.visible);
@@ -792,7 +927,7 @@ renderer.xr.addEventListener('sessionstart', () => {
   viewTween = null;
   velocity.set(0, 0, 0);
   turnRate = 0;
-  if (requestedAsset === 'P-101') {
+  if (requestedAsset === 'P-101' || assessmentLink) {
     rig.position.set(P101_WALK_STAND.x, groundAt(P101_WALK_STAND.x, P101_WALK_STAND.z), P101_WALK_STAND.z);
     rig.rotation.set(0, Math.atan2(-(P101_LOOK_TARGET.x - P101_WALK_STAND.x), -(P101_LOOK_TARGET.z - P101_WALK_STAND.z)), 0);
   } else {
@@ -1005,6 +1140,10 @@ renderer.setAnimationLoop((timestamp) => {
   }
   twinRig?.update(dt);
   spatialMarkers?.update(viewer);
+  if (annotationMarkers) {
+    annotationMarkers.group.visible = twinStore.getState().workspaceOpen;
+    annotationMarkers.update(viewer);
+  }
   twinPicker?.update();
   flare?.update(dt);
   clouds.update(dt, viewer);

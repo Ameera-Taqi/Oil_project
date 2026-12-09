@@ -14,6 +14,7 @@ import * as THREE from 'three';
 import type { TwinStore } from '../services/twinStore';
 import type { InteractiveAssetRig, PickTargetMetadata } from './interactiveAssetRig';
 import type { SpatialMarkers } from './spatialMarkers';
+import type { AnnotationMarkers } from './annotationMarkers';
 import type { VrSpatialPanel } from './vrSpatialPanel';
 
 export interface ControllerEntry {
@@ -33,12 +34,17 @@ export interface PointerAndXrPickerOptions {
   readonly onFocusP101?: () => void;
   readonly stationPanelMesh?: THREE.Mesh;
   readonly onCycleStationMonth?: (delta: number) => void;
+  readonly annotationMarkers?: AnnotationMarkers;
+  readonly placingAnnotation?: () => boolean;
+  readonly onPlaceAnnotation?: (componentId: string, worldHit: THREE.Vector3) => void;
+  readonly onSelectAnnotation?: (id: string) => void;
 }
 
 interface ResolvedHit {
   readonly distance: number;
   readonly meta: PickTargetMetadata;
   readonly uv?: THREE.Vector2;
+  readonly worldHit?: THREE.Vector3;
 }
 
 const DRAG_THRESHOLD_PX = 5;
@@ -74,7 +80,7 @@ export class PointerAndXrPicker {
   private readonly boundPointerLeave: () => void;
   private readonly controllerListeners: Array<{ ctrl: THREE.XRTargetRaySpace; fn: () => void }> = [];
 
-  constructor(options: PointerAndXrPickerOptions) {
+  constructor(private readonly options: PointerAndXrPickerOptions) {
     this.renderer = options.renderer;
     this.camera = options.camera;
     this.domElement = options.domElement;
@@ -256,7 +262,8 @@ export class PointerAndXrPicker {
     }
 
     // Priority 2: Spatial Sensor Markers & Equipment Locator Badge
-    const markerTargets = this.markers.getPickableObjects();
+    const placing = this.options.placingAnnotation?.() ?? false;
+    const markerTargets = placing ? [] : [...(this.options.annotationMarkers?.getPickableObjects() ?? []), ...this.markers.getPickableObjects()];
     if (markerTargets.length > 0) {
       const mHits = this.raycaster.intersectObjects(markerTargets, false);
       if (mHits.length > 0) {
@@ -271,10 +278,15 @@ export class PointerAndXrPicker {
     const compMeshes = this.rig.getPickableMeshes();
     if (compMeshes.length > 0) {
       const cHits = this.raycaster.intersectObjects(compMeshes, false);
-      if (cHits.length > 0) {
-        const meta = this.extractMeta(cHits[0].object);
+      for (const hit of cHits) {
+        if (placing && this.renderer.localClippingEnabled) {
+          const mesh = hit.object as THREE.Mesh;
+          const mat = Array.isArray(mesh.material) ? mesh.material[hit.face?.materialIndex ?? 0] : mesh.material;
+          if (mat?.clippingPlanes?.some(plane => plane.distanceToPoint(hit.point) < 0)) continue;
+        }
+        const meta = this.extractMeta(hit.object);
         if (meta) {
-          return { distance: cHits[0].distance, meta };
+          return { distance: hit.distance, meta, worldHit: hit.point };
         }
       }
     }
@@ -310,7 +322,7 @@ export class PointerAndXrPicker {
     if (hit.meta.kind === 'sensor' && hit.meta.sensorId) {
       this.store.setHoveredSensor(hit.meta.sensorId);
       this.store.setHoveredComponent(hit.meta.componentId ?? null);
-    } else if (hit.meta.kind === 'component' && hit.meta.componentId) {
+    } else if ((hit.meta.kind === 'component' || hit.meta.kind === 'annotation') && hit.meta.componentId) {
       this.store.setHoveredSensor(null);
       this.store.setHoveredComponent(hit.meta.componentId);
     } else if (hit.meta.kind === 'locator') {
@@ -320,6 +332,10 @@ export class PointerAndXrPicker {
   }
 
   private commitSelection(hit: ResolvedHit): void {
+    if (hit.meta.kind === 'annotation' && hit.meta.annotationId) {
+      this.options.onSelectAnnotation?.(hit.meta.annotationId);
+      return;
+    }
     if (hit.meta.kind === 'ui-panel') {
       if (hit.uv) this.vrPanel.handleClickUv(hit.uv);
       return;
@@ -336,6 +352,10 @@ export class PointerAndXrPicker {
       return;
     }
     if (hit.meta.kind === 'component' && hit.meta.componentId) {
+      if (this.options.placingAnnotation?.() && hit.worldHit) {
+        this.options.onPlaceAnnotation?.(hit.meta.componentId, hit.worldHit);
+        return;
+      }
       this.store.selectComponent(hit.meta.componentId);
       this.vrPanel.syncVisibility();
     }

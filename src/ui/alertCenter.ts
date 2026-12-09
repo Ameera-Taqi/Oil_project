@@ -22,6 +22,7 @@ export interface AlertCenterOptions {
   readonly container: HTMLElement;
   readonly engine: ConditionMonitoringEngine;
   readonly onLocate: (alert: Alert) => void;
+  readonly onStartAssessment?: (alert: Alert) => void;
   readonly onSelectAlert?: (alert: Alert | null) => void;
 }
 
@@ -158,6 +159,7 @@ export function createAlertCenter(o: AlertCenterOptions): AlertCenterController 
       <div class="eo-alr-actions">
         <button type="button" class="ack" data-act="ack" ${canAck ? '' : 'disabled'}>Acknowledge</button>
         <button type="button" class="loc" data-act="locate">Locate</button>
+        ${o.onStartAssessment ? '<button type="button" data-act="assessment">Start Virtual Assessment</button>' : ''}
       </div>
     `;
     detailEl.querySelector('[data-act="ack"]')?.addEventListener('click', () => {
@@ -165,6 +167,7 @@ export function createAlertCenter(o: AlertCenterOptions): AlertCenterController 
       schedule();
     });
     detailEl.querySelector('[data-act="locate"]')?.addEventListener('click', () => onLocate(a));
+    detailEl.querySelector('[data-act="assessment"]')?.addEventListener('click', () => o.onStartAssessment?.(a));
   };
 
   const render = () => {

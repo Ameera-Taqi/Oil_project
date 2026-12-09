@@ -33,8 +33,13 @@ import {
   formatWindow,
 } from '../ui/telemetryFormat';
 import type { PickTargetMetadata } from './interactiveAssetRig';
+import type { AssessmentService } from '../services/assessmentService';
+import type { AssessmentStorageStatus } from '../domain/assessment';
+import type { StartAlertAssessment } from '../ui/assessmentPresentation';
+import { VIRTUAL_PRELIMINARY_ASSESSMENT_NOTICE } from '../config/assessment/disclaimers';
+import { VrAssessmentPages, type VrAssessmentPage } from './vrAssessmentPages';
 
-type PanelPage = 'inspection' | 'telemetry' | 'alerts' | 'alert_detail';
+type PanelPage = 'inspection' | 'telemetry' | 'alerts' | 'alert_detail' | VrAssessmentPage;
 
 interface PanelButtonRect {
   readonly id: string;
@@ -64,6 +69,9 @@ export interface VrSpatialPanelOptions {
   } | null;
   readonly monitoring?: ConditionMonitoringEngine | null;
   readonly onLocateAlert?: (alert: Alert) => void;
+  readonly assessment?: AssessmentService | null;
+  readonly assessmentStorage?: AssessmentStorageStatus;
+  readonly startAlertAssessment?: StartAlertAssessment;
 }
 
 const W = 1024;
@@ -87,6 +95,9 @@ export class VrSpatialPanel {
   private readonly telemetry: VrSpatialPanelOptions['telemetry'];
   private readonly monitoring: ConditionMonitoringEngine | null;
   private readonly onLocateAlert: ((alert: Alert) => void) | null;
+  private readonly assessment: AssessmentService | null;
+  private readonly startAlertAssessment?: StartAlertAssessment;
+  private readonly assessmentPages?: VrAssessmentPages;
 
   private readonly canvas: HTMLCanvasElement;
   private readonly ctx: CanvasRenderingContext2D;
@@ -109,6 +120,8 @@ export class VrSpatialPanel {
     this.telemetry = options.telemetry ?? null;
     this.monitoring = options.monitoring ?? null;
     this.onLocateAlert = options.onLocateAlert ?? null;
+    this.assessment = options.assessment ?? null;
+    this.startAlertAssessment = options.startAlertAssessment;
     const sensors = this.catalog.getSensorsForAsset('P-101');
     this.fallbackSensorId = sensors.find((s) => s.type === 'vibration')?.id ?? sensors[0]?.id ?? '';
 
@@ -144,10 +157,21 @@ export class VrSpatialPanel {
     options.scene.add(this.group);
 
     this.buttons = this.buildButtons();
+    if (this.assessment) this.assessmentPages = new VrAssessmentPages({
+      service: this.assessment, catalog: this.catalog, startAlert: this.startAlertAssessment,
+      sessionOnly: options.assessmentStorage?.persistent === false,
+      selectedComponent: () => this.store.getState().selection.componentId,
+      navigate: page => this.setPage(page),
+      change: () => {
+        if (this.page === 'assessment_list' || this.page === 'assessment') {
+          this.rebuildDynamicButtons();
+          if (this.group.visible) this.redraw();
+        }
+      },
+    });
     this.unsubs.push(
       this.store.subscribe(() => {
         this.syncVisibility();
-        if (this.group.visible) this.redraw();
       })
     );
     if (this.telemetry) {
@@ -166,6 +190,7 @@ export class VrSpatialPanel {
     const shouldShow = this.renderer.xr.isPresenting && state.workspaceOpen;
     if (shouldShow && !this.group.visible) {
       this.placeComfortablyNearViewer();
+      if (this.page === 'assessment_list') this.assessmentPages?.enterList();
     }
     this.group.visible = shouldShow;
     if (shouldShow) this.redraw();
@@ -176,13 +201,19 @@ export class VrSpatialPanel {
   }
 
   public setPage(page: PanelPage): void {
+    if ((page === 'assessment' || page === 'assessment_list') && !this.assessmentPages) return;
     if (page === 'telemetry' && !this.telemetry) return;
     if ((page === 'alerts' || page === 'alert_detail') && !this.monitoring) return;
-    if (this.page === page) return;
+    if (page === 'assessment_list') this.assessmentPages?.enterList();
+    if (this.page === page) { this.rebuildDynamicButtons(); return; }
+    if (this.page === 'assessment' && this.assessment?.store.getState().mode === 'place_annotation')
+      this.assessment.store.setMode('review');
     this.page = page;
     this.rebuildDynamicButtons();
     this.redraw();
   }
+
+  public showAssessmentError(error: unknown) { this.assessmentPages?.showError(error); }
 
   public selectAlert(alertId: string | null): void {
     this.selectedAlertId = alertId;
@@ -240,6 +271,7 @@ export class VrSpatialPanel {
   }
 
   public dispose(): void {
+    this.assessmentPages?.dispose();
     for (const u of this.unsubs) u();
     this.unsubs.length = 0;
     if (this.telemetryTimer !== null) clearTimeout(this.telemetryTimer);
@@ -254,6 +286,7 @@ export class VrSpatialPanel {
 
   private scheduleTelemetryRedraw(): void {
     if (!this.group.visible || this.telemetryTimer !== null) return;
+    if (this.page === 'assessment' || this.page === 'assessment_list') return;
     if (this.page !== 'telemetry' && this.page !== 'alerts' && this.page !== 'alert_detail' && !this.store.getState().selection.sensorId) return;
     const wait = Math.max(0, TELEMETRY_UI_REFRESH.vrPanelMinIntervalMs - (performance.now() - this.lastRedrawMs));
     this.telemetryTimer = setTimeout(() => {
@@ -387,8 +420,8 @@ export class VrSpatialPanel {
       { id: 'reset', label: 'Reset View', x: 786, y: 690 + DY, w: 208, h: 56, page: 'inspection', onTrigger: () => this.store.resetInspection() },
     ];
 
-    if (!this.telemetry && !this.monitoring) return buttons;
-    const tabW = this.monitoring ? 230 : 330;
+    if (!this.telemetry && !this.monitoring && !this.assessment) return buttons;
+    const tabW = this.assessment ? 169 : this.monitoring ? 230 : 330;
     buttons.push(
       { id: 'page_inspection', label: 'Inspection', x: 28, y: 104, w: tabW, h: 50, onTrigger: () => this.setPage('inspection') }
     );
@@ -398,6 +431,10 @@ export class VrSpatialPanel {
     if (this.monitoring) {
       buttons.push({ id: 'page_alerts', label: 'Alerts', x: 28 + (this.telemetry ? 2 : 1) * (tabW + 12), y: 104, w: tabW, h: 50, onTrigger: () => this.setPage('alerts') });
     }
+    if (this.assessment) buttons.push({
+      id: 'page_assessment', label: 'Assessment', x: 28 + (1 + Number(!!this.telemetry) + Number(!!this.monitoring)) * (tabW + 12),
+      y: 104, w: tabW, h: 50, onTrigger: () => this.setPage(this.assessment!.store.getState().activeAssessmentId ? 'assessment' : 'assessment_list'),
+    });
     if (!this.telemetry) return buttons;
     const { service, control } = this.telemetry;
 
@@ -461,7 +498,11 @@ export class VrSpatialPanel {
 
   /** Rebuild alert-list / detail action buttons for the current page (static buttons stay). */
   private rebuildDynamicButtons(): void {
-    this.buttons = this.buttons.filter((b) => !b.id.startsWith('alr_') && !b.id.startsWith('adet_'));
+    this.buttons = this.buttons.filter((b) => !b.id.startsWith('alr_') && !b.id.startsWith('adet_') && !b.id.startsWith('asm_'));
+    if (this.page === 'assessment' || this.page === 'assessment_list') {
+      for (const b of this.assessmentPages?.actions(this.page) ?? []) this.buttons.push({ ...b, page: this.page });
+      return;
+    }
     if (!this.monitoring) return;
     if (this.page === 'alerts') {
       const open = this.monitoring.alerts.store.list({ states: ['PENDING', 'ACTIVE', 'ACKNOWLEDGED'] }, 'severity').slice(0, 6);
@@ -479,6 +520,10 @@ export class VrSpatialPanel {
       });
     } else if (this.page === 'alert_detail' && this.selectedAlertId) {
       const a = this.monitoring.alerts.store.getAlert(this.selectedAlertId);
+      if (a && this.assessmentPages && this.startAlertAssessment) this.buttons.push({
+        id: 'adet_assess', label: 'Start Virtual Assessment', x: 28, y: 750, w: 236, h: 56,
+        page: 'alert_detail', onTrigger: () => this.assessmentPages?.startFromAlert(a),
+      });
       this.buttons.push(
         { id: 'adet_back', label: '◀ Alert list', x: 28, y: 170, w: 220, h: 50, page: 'alert_detail', onTrigger: () => this.selectAlert(null) },
         {
@@ -545,13 +590,14 @@ export class VrSpatialPanel {
     ctx.font = 'bold 31px system-ui, sans-serif';
     ctx.fillText(asset?.name ?? 'Crude Oil Transfer Centrifugal Pump', 58, 82);
 
-    if (this.telemetry || this.monitoring) {
+    if (this.telemetry || this.monitoring || this.assessment) {
       for (const b of this.buttons) {
         if (!b.id.startsWith('page_')) continue;
         const active =
           (b.id === 'page_inspection' && this.page === 'inspection') ||
           (b.id === 'page_telemetry' && this.page === 'telemetry') ||
-          (b.id === 'page_alerts' && (this.page === 'alerts' || this.page === 'alert_detail'));
+          (b.id === 'page_alerts' && (this.page === 'alerts' || this.page === 'alert_detail')) ||
+          (b.id === 'page_assessment' && (this.page === 'assessment' || this.page === 'assessment_list'));
         this.drawButton(b, active);
       }
       ctx.strokeStyle = '#293b50';
@@ -565,6 +611,10 @@ export class VrSpatialPanel {
     if (this.page === 'telemetry' && this.telemetry) this.drawTelemetryPage(state);
     else if (this.page === 'alerts' && this.monitoring) this.drawAlertsPage();
     else if (this.page === 'alert_detail' && this.monitoring) this.drawAlertDetailPage();
+    else if (this.page === 'assessment' || this.page === 'assessment_list') {
+      this.assessmentPages?.draw(ctx, this.page);
+      for (const b of this.buttons) if (b.page === this.page || b.id === 'go_p101' || b.id === 'close') this.drawButton(b, false);
+    }
     else this.drawInspectionPage(state);
 
     // Persistent notice footer
@@ -576,7 +626,12 @@ export class VrSpatialPanel {
     ctx.fillStyle = '#f3dfb2';
     ctx.font = 'bold 22px ui-monospace, Menlo, monospace';
     ctx.textAlign = 'center';
-    ctx.fillText(this.telemetry ? SIMULATED_TELEMETRY_NOTICE : 'ILLUSTRATIVE PROTOTYPE — NO TELEMETRY PROVIDER', W / 2, 857);
+    if (this.page === 'assessment' || this.page === 'assessment_list') {
+      ctx.font = 'bold 18px ui-monospace, Menlo, monospace';
+      ctx.fillText(VIRTUAL_PRELIMINARY_ASSESSMENT_NOTICE, W / 2, 846, W - 76);
+      ctx.font = 'bold 16px ui-monospace, Menlo, monospace';
+      ctx.fillText(`${SIMULATED_TELEMETRY_NOTICE} · ${ILLUSTRATIVE_LIMITS_NOTICE}`, W / 2, 865, W - 76);
+    } else ctx.fillText(this.telemetry ? SIMULATED_TELEMETRY_NOTICE : 'ILLUSTRATIVE PROTOTYPE — NO TELEMETRY PROVIDER', W / 2, 857);
     ctx.textAlign = 'left';
 
     this.texture.needsUpdate = true;
@@ -595,7 +650,8 @@ export class VrSpatialPanel {
     ctx.fillStyle = '#f1f5f9';
     ctx.font = `bold ${b.h <= 42 ? 19 : 22}px system-ui, sans-serif`;
     ctx.textAlign = 'center';
-    ctx.fillText(label, b.x + b.w / 2, b.y + b.h / 2 + 8);
+    ctx.fillText(b.id.startsWith('asm_') ? this.fitText(label, b.w - 8) : label,
+      b.x + b.w / 2, b.y + b.h / 2 + 8, b.w - 8);
     ctx.textAlign = 'left';
   }
 
@@ -919,9 +975,13 @@ export class VrSpatialPanel {
 
   private fitText(text: string, maxWidth: number): string {
     if (this.ctx.measureText(text).width <= maxWidth) return text;
-    let t = text;
-    while (t.length > 1 && this.ctx.measureText(`${t}…`).width > maxWidth) t = t.slice(0, -1);
-    return `${t}…`;
+    let lo = 0, hi = text.length;
+    while (lo < hi) {
+      const mid = Math.ceil((lo + hi) / 2);
+      if (this.ctx.measureText(`${text.slice(0, mid)}…`).width <= maxWidth) lo = mid;
+      else hi = mid - 1;
+    }
+    return `${text.slice(0, lo)}…`;
   }
 
   private wrapText(ctx: CanvasRenderingContext2D, text: string, x: number, y: number, maxWidth: number, lineHeight: number): number {
