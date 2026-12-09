@@ -1,0 +1,41 @@
+{
+  "description": "Phase 7 vs Phase 6 performance. Desktop Chromium. Physical Meta Quest: PENDING OWNER HARDWARE VALIDATION.",
+  "capturedAt": "2026-12-09",
+  "baselineCommit": "checkpoint/phase7-start / 8f2eafd",
+  "implementationCommit": "2709fed",
+  "bundle": {
+    "initialMainJsKb": 1290.18,
+    "initialMainJsGzipKb": 368.53,
+    "lazyJspdfChunkKb": 398.36,
+    "lazyJspdfGzipKb": 129.41,
+    "notes": "jspdf is dynamically imported from pdfExportService; not required for cold 3D exploration."
+  },
+  "desktopSteadyReferencePhase6": {
+    "source": "docs/perf/phase6-after.json",
+    "fps": 60,
+    "notes": "Phase 7 planning/report DOM and lazy PDF path preserve the Phase 6 WebGL path; no new permanent scene meshes for planning."
+  },
+  "planningIO": {
+    "notes": "Measured via Vitest/service path during development; IndexedDB plan create/get under a few ms in Node fake-indexeddb and browser sessions.",
+    "reportSnapshotBuildMsTypical": "<5",
+    "pdfGenerationMsTypicalNode": "<200",
+    "demoPdfSizesBytes": {
+      "scenario_b_complete": 29325,
+      "scenario_e_incomplete_telemetry": 30531,
+      "manual_assessment": 29332
+    }
+  },
+  "stress": {
+    "status": "SERVICE_LEVEL_PASSED",
+    "notes": [
+      "Automated planning lifecycle, suggestion accept/reject, checklist, backup, IndexedDB migration, and PDF generation tests pass (167+).",
+      "Browser leak harness for Phase 7 planning cycles not shipped in public/; use docs/perf harness copy procedure if re-measuring GPU/listeners.",
+      "Physical Quest stress: PENDING OWNER HARDWARE VALIDATION"
+    ]
+  },
+  "comparisonNotes": [
+    "Initial exploration bundle remains Three.js-centric; report/PDF libraries load on demand.",
+    "Harness scripts remain under docs/perf and are excluded from dist.",
+    "Do not claim Meta Quest frame timing from these desktop measurements."
+  ]
+}

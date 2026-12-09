@@ -1,0 +1,588 @@
+<!doctype html><html><head><meta charset=utf-8><style>html,body{background:#0b1020;height:100%;margin:0;font-family:system-ui,sans-serif;overflow:hidden}canvas{touch-action:none;display:block}</style>
+<link rel="stylesheet" crossorigin="" href="/assets/index-BqMw2xBh.css">
+<style>
+.eo-insp {
+  position: fixed;
+  top: 14px;
+  right: 14px;
+  bottom: 76px;
+  width: 382px;
+  max-width: calc(100vw - 28px);
+  z-index: 18;
+  display: none;
+  flex-direction: column;
+  background: rgba(10, 17, 26, 0.92);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  border: 1px solid rgba(148, 163, 184, 0.24);
+  border-radius: 12px;
+  box-shadow: 0 12px 36px rgba(0, 0, 0, 0.45);
+  color: #e2e8f0;
+  font: 12.5px/1.42 system-ui, -apple-system, "Segoe UI", sans-serif;
+  overflow: hidden;
+}
+.eo-insp.open { display: flex; }
+.eo-insp.wide { width: 452px; }
+.eo-insp.wide .eo-insp-controls { display: none; }
+.eo-insp.assessing .eo-insp-condition { display: none; }
+.eo-insp-tabs { display: grid; grid-auto-columns: minmax(0, 1fr); grid-auto-flow: column; gap: 0; border-bottom: 1px solid rgba(148, 163, 184, 0.16); flex: none; }
+.eo-insp-condition {
+  margin: 0 14px 0; padding: 8px 9px; border-radius: 7px; border: 1px solid rgba(148,163,184,0.22); border-left-width: 3px;
+  background: rgba(15, 23, 42, 0.9); flex: none;
+}
+.eo-insp-condition .row { display: flex; justify-content: space-between; align-items: baseline; gap: 6px; }
+.eo-insp-condition .sev { font: 700 13px/1.2 system-ui, sans-serif; }
+.eo-insp-condition .meta { font-size: 10.5px; color: #94a3b8; margin-top: 3px; }
+.eo-insp-condition .disc { font: 700 9.5px/1.2 ui-monospace, Menlo, monospace; color: #e8d3a3; margin-top: 4px; }
+.eo-insp-tab {
+  appearance: none; border: 0; border-bottom: 2px solid transparent; background: transparent; color: #94a3b8;
+  padding: 8px 6px; font: 700 11.5px/1.2 system-ui, sans-serif; cursor: pointer; letter-spacing: 0.3px;
+}
+.eo-insp-tab[aria-selected="true"] { color: #f8fafc; border-bottom-color: #38bdf8; background: rgba(56, 189, 248, 0.08); }
+.eo-insp-pane[hidden] { display: none !important; }
+.eo-insp-live { margin-top: 8px; padding: 7px 9px; border-radius: 6px; background: rgba(15, 23, 42, 0.9); border: 1px solid rgba(148, 163, 184, 0.25); border-left-width: 3px; }
+.eo-insp-live .v { font: 700 17px/1.1 ui-monospace, Menlo, monospace; color: #f8fafc; }
+.eo-insp-live .s { font: 700 10px/1 ui-monospace, Menlo, monospace; margin-left: 6px; }
+.eo-insp-live .d { font-size: 10.5px; color: #94a3b8; margin-top: 3px; }
+.eo-insp-live .n { font: 700 9.5px/1.2 ui-monospace, Menlo, monospace; color: #e8d3a3; margin-top: 4px; }
+body.eo-diag-open .eo-insp { top: 186px; }
+.eo-insp * { box-sizing: border-box; }
+.eo-insp-hdr {
+  padding: 12px 14px 10px;
+  background: linear-gradient(180deg, rgba(15, 107, 76, 0.28), rgba(10, 17, 26, 0));
+  border-bottom: 1px solid rgba(148, 163, 184, 0.18);
+  flex: none;
+}
+.eo-insp-toprow { display: flex; justify-content: space-between; align-items: flex-start; gap: 8px; }
+.eo-insp-kicker {
+  font: 700 10.5px/1.2 ui-monospace, SFMono-Regular, Menlo, monospace;
+  letter-spacing: 0.5px;
+  color: #eab308;
+  text-transform: uppercase;
+}
+.eo-insp-title { margin: 3px 0 2px; font-size: 15px; font-weight: 700; color: #f8fafc; }
+.eo-insp-sub { font-size: 11.5px; color: #94a3b8; }
+.eo-insp-pill {
+  display: inline-block;
+  margin-top: 6px;
+  padding: 2px 7px;
+  border-radius: 4px;
+  font-size: 10.5px;
+  font-weight: 600;
+  background: rgba(56, 189, 248, 0.13);
+  border: 1px solid rgba(56, 189, 248, 0.35);
+  color: #bae6fd;
+}
+.eo-insp-iconbtn {
+  appearance: none;
+  border: 1px solid rgba(148, 163, 184, 0.25);
+  background: rgba(30, 41, 59, 0.7);
+  color: #e2e8f0;
+  border-radius: 6px;
+  padding: 4px 8px;
+  font-size: 12px;
+  cursor: pointer;
+}
+.eo-insp-iconbtn:hover { background: rgba(51, 65, 85, 0.9); }
+.eo-insp-controls {
+  padding: 10px 14px;
+  border-bottom: 1px solid rgba(148, 163, 184, 0.16);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  flex: none;
+}
+.eo-insp-modes {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 5px;
+}
+.eo-insp-btn {
+  appearance: none;
+  border: 1px solid rgba(148, 163, 184, 0.22);
+  background: rgba(22, 34, 50, 0.85);
+  color: #cbd5e1;
+  padding: 6px 6px;
+  border-radius: 6px;
+  font: 600 11.5px/1.2 system-ui, sans-serif;
+  cursor: pointer;
+  text-align: center;
+  transition: background 0.12s, border-color 0.12s;
+}
+.eo-insp-btn:hover { background: rgba(36, 54, 77, 0.95); color: #ffffff; }
+.eo-insp-btn[aria-pressed="true"] {
+  background: #0f6b4c;
+  border-color: #34d399;
+  color: #ffffff;
+}
+.eo-insp-slider-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  background: rgba(15, 23, 42, 0.75);
+  padding: 6px 9px;
+  border-radius: 7px;
+  border: 1px solid rgba(148, 163, 184, 0.14);
+}
+.eo-insp-slider-row label { font-size: 11px; font-weight: 600; color: #cbd5e1; white-space: nowrap; }
+.eo-insp-slider-row input[type="range"] { flex: 1; accent-color: #d9a441; cursor: pointer; }
+.eo-insp-slider-val {
+  font: 700 11px/1 ui-monospace, Menlo, monospace;
+  color: #fbbf24;
+  min-width: 36px;
+  text-align: right;
+}
+.eo-insp-actions { display: grid; grid-template-columns: 1.3fr 1fr 1fr; gap: 5px; }
+.eo-insp-replica-note {
+  display: none;
+  padding: 6px 9px;
+  border-radius: 6px;
+  background: rgba(14, 116, 144, 0.22);
+  border: 1px solid rgba(56, 189, 248, 0.4);
+  color: #bae6fd;
+  font-size: 11px;
+}
+.eo-insp-replica-note.show { display: block; }
+.eo-insp-body {
+  flex: 1;
+  overflow-y: auto;
+  padding: 12px 14px 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.eo-insp-card {
+  background: rgba(17, 27, 40, 0.86);
+  border: 1px solid rgba(148, 163, 184, 0.18);
+  border-radius: 8px;
+  padding: 10px 11px;
+}
+.eo-insp-card.highlight-comp { border-color: rgba(245, 158, 11, 0.55); }
+.eo-insp-card.highlight-sensor { border-color: rgba(56, 189, 248, 0.6); }
+.eo-insp-sec-hdr {
+  font: 700 10.5px/1.2 ui-monospace, Menlo, monospace;
+  letter-spacing: 0.45px;
+  text-transform: uppercase;
+  color: #94a3b8;
+  margin-bottom: 6px;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+.eo-insp-detail-title { font-size: 14px; font-weight: 700; color: #f8fafc; margin: 2px 0 5px; }
+.eo-insp-detail-p { margin: 4px 0; color: #cbd5e1; font-size: 12px; }
+.eo-insp-list { margin: 6px 0 0; padding-left: 16px; color: #dbeafe; font-size: 11.5px; }
+.eo-insp-list li { margin: 3px 0; }
+.eo-insp-phase4 {
+  margin-top: 8px;
+  padding: 6px 9px;
+  border-radius: 6px;
+  background: rgba(30, 41, 59, 0.95);
+  border: 1px solid rgba(56, 189, 248, 0.45);
+  color: #7dd3fc;
+  font: 600 11.5px/1.3 system-ui, sans-serif;
+}
+.eo-insp-items { display: flex; flex-direction: column; gap: 3px; }
+.eo-insp-item {
+  appearance: none;
+  width: 100%;
+  text-align: left;
+  border: 1px solid rgba(148, 163, 184, 0.14);
+  background: rgba(15, 23, 36, 0.72);
+  color: #e2e8f0;
+  padding: 6px 8px;
+  border-radius: 6px;
+  cursor: pointer;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 6px;
+  font: 12px/1.25 system-ui, sans-serif;
+}
+.eo-insp-item:hover { background: rgba(30, 46, 68, 0.9); border-color: rgba(125, 211, 252, 0.4); }
+.eo-insp-item.active {
+  background: rgba(217, 155, 38, 0.2);
+  border-color: #f59e0b;
+  color: #ffffff;
+}
+.eo-insp-item.active-sensor {
+  background: rgba(14, 116, 144, 0.28);
+  border-color: #38bdf8;
+  color: #ffffff;
+}
+.eo-insp-tag {
+  font: 600 10px/1 ui-monospace, Menlo, monospace;
+  color: #94a3b8;
+  padding: 2px 5px;
+  border-radius: 4px;
+  background: rgba(30, 41, 59, 0.85);
+  white-space: nowrap;
+}
+.eo-insp-specs {
+  display: grid;
+  grid-template-columns: 1fr 1.15fr;
+  gap: 5px 8px;
+  margin-top: 6px;
+  font-size: 11.5px;
+}
+.eo-insp-specs dt { color: #94a3b8; }
+.eo-insp-specs dd { margin: 0; color: #f1f5f9; font-weight: 600; text-align: right; }
+@media (max-width: 760px) {
+  .eo-insp { width: calc(100vw - 20px); right: 10px; top: auto; max-height: 54vh; }
+  .eo-insp.assessing { bottom: 96px; max-height: 64dvh; }
+  .eo-insp.assessing .eo-insp-sub, .eo-insp.assessing .eo-insp-pill { display: none; }
+}
+</style>
+<style>
+.eo-tel { display: flex; flex-direction: column; gap: 10px; }
+.eo-tel-notice {
+  padding: 6px 9px; border-radius: 6px; text-align: center;
+  font: 700 10.5px/1.25 ui-monospace, Menlo, monospace; letter-spacing: 0.4px;
+  color: #f3dfb2; background: rgba(120, 90, 30, 0.28); border: 1px solid rgba(230, 200, 140, 0.45);
+}
+.eo-tel-clock {
+  display: grid; grid-template-columns: 1fr auto; gap: 2px 8px; align-items: center;
+  padding: 7px 9px; border-radius: 7px; background: rgba(15, 23, 42, 0.8); border: 1px solid rgba(148,163,184,0.16);
+  font-size: 11px; color: #cbd5e1;
+}
+.eo-tel-clock b { font: 700 13px/1.1 ui-monospace, Menlo, monospace; color: #f8fafc; }
+.eo-tel-clock .muted { color: #94a3b8; }
+.eo-tel-cards { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; }
+.eo-tel-card {
+  appearance: none; text-align: left; cursor: pointer; color: #e2e8f0; min-width: 0;
+  background: rgba(15, 23, 36, 0.8); border: 1px solid rgba(148,163,184,0.18); border-radius: 8px;
+  padding: 7px 8px; display: flex; flex-direction: column; gap: 2px; font: 11px/1.3 system-ui, sans-serif;
+  border-left-width: 3px;
+}
+.eo-tel-card:last-child:nth-child(odd) { grid-column: span 2; }
+.eo-tel-card:hover { background: rgba(30, 46, 68, 0.9); }
+.eo-tel-card.selected { outline: 1px solid #38bdf8; background: rgba(14, 116, 144, 0.22); }
+.eo-tel-card .row { display: flex; justify-content: space-between; align-items: baseline; gap: 6px; }
+.eo-tel-card .id { font: 700 10px/1.2 ui-monospace, Menlo, monospace; color: #94a3b8; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; flex: 1; }
+.eo-tel-card .val { font: 700 18px/1.1 ui-monospace, Menlo, monospace; color: #f8fafc; }
+.eo-tel-card .unit { font-size: 10.5px; color: #94a3b8; margin-left: 3px; }
+.eo-tel-card .state { font: 700 9.5px/1 ui-monospace, Menlo, monospace; padding: 2px 5px; border-radius: 4px; border: 1px solid; white-space: nowrap; }
+.eo-tel-card .state.dashed { border-style: dashed; }
+.eo-tel-card .cond { font: 700 9.5px/1 ui-monospace, Menlo, monospace; padding: 2px 5px; border-radius: 4px; border: 1px solid; white-space: nowrap; }
+.eo-tel-card .detail { color: #94a3b8; font-size: 10.5px; min-height: 2.6em; overflow-wrap: anywhere; }
+.eo-tel-card .trend { color: #cbd5e1; font-size: 10.5px; }
+.eo-tel-card.na .val { color: #8a96a3; }
+.eo-tel-limits { font-size: 10px; color: #e8d3a3; margin-top: 4px; }
+.eo-tel-chartcard { background: rgba(17, 27, 40, 0.86); border: 1px solid rgba(148,163,184,0.18); border-radius: 8px; padding: 8px 9px; }
+.eo-tel-chartcard canvas { width: 100%; height: 200px; display: block; border-radius: 5px; cursor: crosshair; }
+.eo-tel-windows { display: flex; gap: 4px; }
+.eo-tel-windows button, .eo-tel-sim button, .eo-tel-sim select {
+  appearance: none; border: 1px solid rgba(148,163,184,0.25); background: rgba(22,34,50,0.9); color: #cbd5e1;
+  border-radius: 5px; padding: 3px 7px; font: 600 11px/1.2 system-ui, sans-serif; cursor: pointer;
+}
+.eo-tel-windows button[aria-pressed="true"], .eo-tel-sim button[aria-pressed="true"] { background: #164e63; border-color: #38bdf8; color: #fff; }
+.eo-tel-stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 3px 8px; margin-top: 7px; font-size: 10.5px; }
+.eo-tel-stats dt { color: #94a3b8; }
+.eo-tel-stats dd { margin: 0 0 3px; color: #f1f5f9; font: 600 11px/1.2 ui-monospace, Menlo, monospace; }
+.eo-tel-legend { margin-top: 6px; font-size: 10px; color: #94a3b8; }
+.eo-tel-sim { background: rgba(28, 22, 12, 0.6); border: 1px dashed rgba(230, 200, 140, 0.45); border-radius: 8px; padding: 8px 9px; display: flex; flex-direction: column; gap: 7px; }
+.eo-tel-sim .ttl { font: 700 10.5px/1.2 ui-monospace, Menlo, monospace; letter-spacing: 0.4px; color: #f3dfb2; text-transform: uppercase; }
+.eo-tel-sim .row { display: flex; gap: 5px; align-items: center; flex-wrap: wrap; }
+.eo-tel-sim select { flex: 1; min-width: 0; }
+.eo-tel-sim .desc { font-size: 10.5px; color: #cbd5e1; }
+.eo-tel-sim .note { font-size: 10px; color: #a8a29e; }
+.eo-tel-status { font-size: 11px; color: #cbd5e1; padding: 6px 8px; border-radius: 6px; background: rgba(30,41,59,0.8); }
+</style>
+<style>
+.eo-alr { display: flex; flex-direction: column; gap: 8px; min-height: 0; flex: 1; }
+.eo-alr-notice {
+  padding: 6px 9px; border-radius: 6px; text-align: center;
+  font: 700 10px/1.25 ui-monospace, Menlo, monospace; letter-spacing: 0.3px;
+  color: #f3dfb2; background: rgba(120, 90, 30, 0.28); border: 1px solid rgba(230, 200, 140, 0.45);
+}
+.eo-alr-filters { display: flex; flex-wrap: wrap; gap: 4px; }
+.eo-alr-filters select, .eo-alr-filters button {
+  appearance: none; border: 1px solid rgba(148,163,184,0.25); background: rgba(22,34,50,0.9); color: #cbd5e1;
+  border-radius: 5px; padding: 3px 7px; font: 600 10.5px/1.2 system-ui, sans-serif; cursor: pointer;
+}
+.eo-alr-filters button[aria-pressed="true"] { background: #164e63; border-color: #38bdf8; color: #fff; }
+.eo-alr-list { display: flex; flex-direction: column; gap: 4px; overflow-y: auto; max-height: 220px; }
+.eo-alr-item {
+  appearance: none; text-align: left; cursor: pointer; color: #e2e8f0; width: 100%;
+  background: rgba(15, 23, 36, 0.8); border: 1px solid rgba(148,163,184,0.18); border-radius: 7px;
+  padding: 7px 8px; display: flex; flex-direction: column; gap: 3px; font: 11px/1.3 system-ui, sans-serif;
+  border-left-width: 3px;
+}
+.eo-alr-item:hover { background: rgba(30, 46, 68, 0.9); }
+.eo-alr-item.selected { outline: 1px solid #38bdf8; background: rgba(14, 116, 144, 0.22); }
+.eo-alr-item .row { display: flex; justify-content: space-between; align-items: baseline; gap: 6px; }
+.eo-alr-item .ttl { font: 700 12px/1.25 system-ui, sans-serif; color: #f8fafc; }
+.eo-alr-item .meta { color: #94a3b8; font-size: 10.5px; }
+.eo-alr-item .badge { font: 700 9.5px/1 ui-monospace, Menlo, monospace; padding: 2px 5px; border-radius: 4px; border: 1px solid; white-space: nowrap; }
+.eo-alr-empty { padding: 14px 10px; color: #94a3b8; text-align: center; font-size: 12px; }
+.eo-alr-detail {
+  background: rgba(17, 27, 40, 0.9); border: 1px solid rgba(148,163,184,0.2); border-radius: 8px; padding: 9px 10px;
+  display: flex; flex-direction: column; gap: 6px; font-size: 11.5px; color: #cbd5e1;
+}
+.eo-alr-detail h3 { margin: 0; font-size: 13.5px; color: #f8fafc; }
+.eo-alr-detail .k { color: #94a3b8; font: 700 10px/1.2 ui-monospace, Menlo, monospace; letter-spacing: 0.3px; text-transform: uppercase; }
+.eo-alr-detail ul { margin: 2px 0 0; padding-left: 16px; }
+.eo-alr-detail li { margin: 2px 0; }
+.eo-alr-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 5px; }
+.eo-alr-actions button {
+  appearance: none; border: 1px solid rgba(148,163,184,0.28); background: rgba(22,34,50,0.95); color: #e2e8f0;
+  border-radius: 6px; padding: 7px 8px; font: 700 11.5px/1.2 system-ui, sans-serif; cursor: pointer;
+}
+.eo-alr-actions button:hover { background: rgba(36,54,77,0.95); }
+.eo-alr-actions button:disabled { opacity: 0.45; cursor: default; }
+.eo-alr-actions .ack { border-color: rgba(52,211,153,0.45); color: #a7f3d0; }
+.eo-alr-actions .loc { border-color: rgba(56,189,248,0.45); color: #bae6fd; }
+</style>
+<style>
+.eo-cfg { display: flex; flex-direction: column; gap: 8px; }
+.eo-cfg-notice {
+  padding: 6px 9px; border-radius: 6px; text-align: center;
+  font: 700 10px/1.25 ui-monospace, Menlo, monospace; letter-spacing: 0.3px;
+  color: #f3dfb2; background: rgba(120, 90, 30, 0.28); border: 1px solid rgba(230, 200, 140, 0.45);
+}
+.eo-cfg-hdr { display: flex; justify-content: space-between; align-items: center; gap: 6px; font-size: 11px; color: #cbd5e1; }
+.eo-cfg-hdr b { color: #f8fafc; font: 700 12px/1.2 ui-monospace, Menlo, monospace; }
+.eo-cfg-hdr button {
+  appearance: none; border: 1px solid rgba(148,163,184,0.3); background: rgba(22,34,50,0.9); color: #e2e8f0;
+  border-radius: 5px; padding: 4px 8px; font: 700 11px/1.2 system-ui, sans-serif; cursor: pointer;
+}
+.eo-cfg-hdr button:hover { background: rgba(36,54,77,0.95); }
+.eo-cfg-err { padding: 6px 8px; border-radius: 6px; background: rgba(127,29,29,0.35); border: 1px solid rgba(248,113,113,0.45); color: #fecaca; font-size: 11px; }
+.eo-cfg-list { display: flex; flex-direction: column; gap: 5px; max-height: 420px; overflow-y: auto; }
+.eo-cfg-card {
+  background: rgba(15, 23, 36, 0.85); border: 1px solid rgba(148,163,184,0.18); border-radius: 7px; padding: 8px 9px;
+  display: flex; flex-direction: column; gap: 4px; font-size: 11px; color: #cbd5e1;
+}
+.eo-cfg-card .ttl { display: flex; justify-content: space-between; align-items: flex-start; gap: 8px; }
+.eo-cfg-card .name { font: 700 12px/1.25 system-ui, sans-serif; color: #f8fafc; }
+.eo-cfg-card .id { font: 600 10px/1 ui-monospace, Menlo, monospace; color: #94a3b8; }
+.eo-cfg-card .meta { color: #94a3b8; font-size: 10.5px; }
+.eo-cfg-card .bands { margin: 2px 0 0; padding-left: 14px; color: #dbeafe; }
+.eo-cfg-card label.toggle { display: inline-flex; align-items: center; gap: 5px; cursor: pointer; font: 700 10.5px/1 system-ui, sans-serif; color: #e2e8f0; white-space: nowrap; }
+.eo-cfg-card input[type="checkbox"] { accent-color: #38bdf8; }
+</style>
+<style>
+.eo-ui { position: fixed; z-index: 15; font: 13px/1.3 system-ui, -apple-system, "Segoe UI", sans-serif; color: #eef2f5; }
+.eo-glass { background: rgba(10, 16, 22, 0.72); backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px);
+  border: 1px solid rgba(255, 255, 255, 0.15); border-radius: 12px; box-shadow: 0 6px 24px rgba(0, 0, 0, 0.3); }
+.eo-brand { top: 14px; left: 14px; display: flex; align-items: center; gap: 10px; padding: 8px 14px 8px 10px; pointer-events: none; max-width: min(520px, calc(100vw - 28px)); }
+.eo-brand svg { flex: none; }
+.eo-brand .t1 { font-weight: 700; font-size: 16.5px; letter-spacing: 0.2px; }
+.eo-brand .t2 { font-size: 12px; color: #dbe7f0; font-weight: 500; }
+.eo-brand .t3 { font-size: 10.5px; opacity: 0.68; margin-top: 1px; }
+.eo-bar { left: 50%; bottom: 14px; transform: translateX(-50%); display: flex; align-items: center; gap: 4px; padding: 5px 6px;
+  width: max-content; max-width: calc(100vw - 24px); box-sizing: border-box; flex-wrap: wrap; justify-content: center; }
+.eo-bar button, .eo-help button, .eo-env-pop button { appearance: none; border: 0; background: transparent; color: inherit; font: inherit; cursor: pointer;
+  padding: 7px 10px; border-radius: 8px; display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
+.eo-bar button:hover, .eo-env-pop button:hover { background: rgba(255, 255, 255, 0.11); }
+.eo-bar button:focus-visible, .eo-help button:focus-visible, .eo-env-pop button:focus-visible { outline: 2px solid #d9a441; outline-offset: 1px; }
+.eo-bar button[aria-pressed="true"] { background: rgba(15, 107, 76, 0.72); box-shadow: inset 0 0 0 1px rgba(52, 211, 153, 0.55); }
+.eo-bar .eo-cta { background: rgba(217, 164, 65, 0.18); border: 1px solid rgba(217, 164, 65, 0.45); font-weight: 600; }
+.eo-bar .eo-cta:hover { background: rgba(217, 164, 65, 0.28); }
+.eo-bar .sep { width: 1px; height: 22px; background: rgba(255, 255, 255, 0.16); margin: 0 3px; }
+.eo-bar .eo-vr { background: #0f6b4c; font-weight: 650; padding: 7px 14px; }
+.eo-bar .eo-vr:hover { background: #0a4a35; }
+.eo-bar .eo-note { font-size: 12px; opacity: 0.75; padding: 0 10px; white-space: nowrap; cursor: help; }
+.eo-month { display: inline-flex; align-items: center; gap: 2px; }
+.eo-month .lbl { min-width: 82px; text-align: center; font-variant-numeric: tabular-nums; }
+.eo-month .dot { display: inline-block; width: 7px; height: 7px; border-radius: 50%; margin-right: 6px; vertical-align: 1px; }
+.eo-sound { display: inline-flex; align-items: center; gap: 2px; padding-right: 4px; }
+.eo-sound #sound-toggle { padding: 7px 8px; }
+.eo-sound input[type=range] { width: 70px; accent-color: #d9a441; }
+.eo-env-pop { left: 50%; bottom: 70px; transform: translateX(-50%); padding: 10px 14px; display: none; min-width: 260px; }
+.eo-env-pop.open { display: block; }
+.eo-env-pop .hdr { font-size: 11px; text-transform: uppercase; letter-spacing: 0.4px; color: #94a3b8; margin-bottom: 6px; font-weight: 700; }
+.eo-env-pop .row { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.eo-env-pop .sub { font-size: 11px; color: #94a3b8; margin-top: 6px; }
+.eo-help { right: 14px; bottom: 70px; width: 332px; padding: 12px 14px; display: none; z-index: 20; }
+.eo-help.open { display: block; }
+.eo-help h3 { margin: 0 0 5px; font-size: 12.5px; color: #fbbf24; text-transform: uppercase; letter-spacing: 0.3px; }
+.eo-help ul { margin: 0 0 10px; padding-left: 16px; font-size: 12px; }
+.eo-help li { margin: 3px 0; opacity: 0.92; }
+.eo-help .close { position: absolute; top: 6px; right: 6px; padding: 4px 8px; }
+.eo-help .foot { font-size: 11px; opacity: 0.65; }
+.eo-toast { left: 50%; bottom: 74px; transform: translateX(-50%); padding: 7px 14px; pointer-events: none; transition: opacity 0.8s; text-align: center; }
+.eo-badge {
+  display: inline-flex; align-items: center; justify-content: center; min-width: 16px; height: 16px; margin-left: 4px;
+  padding: 0 4px; border-radius: 8px; font: 700 10px/1 ui-monospace, Menlo, monospace;
+  background: #b45309; color: #fff7ed; border: 1px solid #fbbf24;
+}
+#diagnostics { display: none; z-index: 19; }
+#diagnostics.show { display: block; }
+@media (max-width: 1120px) { .eo-bar .lbl-text { display: none; } .eo-sound input[type=range] { width: 58px; } }
+@media (max-width: 640px) { .eo-brand .t3 { display: none; } }
+</style><style>body{margin:0;background:#0b1020;}</style></head><body><aside class="eo-insp open wide assessing" aria-label="Equipment Inspection Workspace">
+    <div class="eo-insp-hdr">
+      <div class="eo-insp-toprow">
+        <div>
+          <div class="eo-insp-kicker">P-101 · TAG P-101A · GC-1 / PS-101</div>
+          <div class="eo-insp-title">Crude Oil Transfer Centrifugal Pump</div>
+          <div class="eo-insp-sub">Discipline: Mechanical Maintenance · Crude Transfer Pump Skid PS-101 (Duty / Standby)</div>
+        </div>
+        <button type="button" class="eo-insp-iconbtn" data-act="close" title="Close inspection workspace (Esc)">✕</button>
+      </div>
+      <span class="eo-insp-pill">Illustrative Prototype · Simulated Telemetry — Not Live Data</span>
+    </div>
+
+    <div class="eo-insp-controls">
+      <div class="eo-insp-modes" role="group" aria-label="Inspection visualization modes">
+        <button type="button" class="eo-insp-btn" data-mode="assembled" aria-pressed="true">Assembled</button>
+        <button type="button" class="eo-insp-btn" data-mode="internal" aria-pressed="false">Internals</button>
+        <button type="button" class="eo-insp-btn" data-mode="cutaway" aria-pressed="false">Cutaway</button>
+        <button type="button" class="eo-insp-btn" data-mode="exploded" aria-pressed="false">Exploded</button>
+      </div>
+
+      <div class="eo-insp-slider-row">
+        <label for="eo-explode-range">Explode View</label>
+        <input id="eo-explode-range" type="range" min="0" max="100" step="1" value="0">
+        <span class="eo-insp-slider-val" data-slot="explode-val">0%</span>
+      </div>
+
+      <div class="eo-insp-replica-note" data-slot="replica-note">
+        <b>Virtual Inspection Replica:</b> Expanded in the clear GC-1 apron for safe component visualization. Installed P-101 remains connected on PS-101.
+      </div>
+
+      <div class="eo-insp-actions">
+        <button type="button" class="eo-insp-btn" data-act="sensors" aria-pressed="true">Sensor Locations (5)</button>
+        <button type="button" class="eo-insp-btn" data-act="focus">Focus Camera</button>
+        <button type="button" class="eo-insp-btn" data-act="reset">Reset</button>
+      </div>
+    </div>
+
+    <div class="eo-insp-condition" data-slot="condition" style="border-left-color: rgb(248, 113, 113);">
+      <div class="row">
+        <span class="sev" style="color:#f87171">◼ Critical</span>
+        <span style="font:700 10px/1 ui-monospace,Menlo,monospace;color:#94a3b8">DEMO-P101-v1</span>
+      </div>
+      <div class="meta">Critical — 2 open mechanical alerts</div>
+      <div class="meta">2 open · 2 unacked · 0 pending · coverage 5/5</div>
+      <div class="disc">RULE-BASED INSPECTION INDICATION — NOT CONFIRMED FAULT DIAGNOSIS</div>
+      <div class="disc">ILLUSTRATIVE MONITORING LIMITS — NOT ENGINEERING APPROVED</div></div>
+
+    <div class="eo-insp-tabs" role="tablist" data-slot="tabs">
+      <button type="button" class="eo-insp-tab" role="tab" data-tab="equipment" aria-selected="false">Equipment</button>
+      <button type="button" class="eo-insp-tab" role="tab" data-tab="telemetry" aria-selected="false">Telemetry</button>
+      <button type="button" class="eo-insp-tab" role="tab" data-tab="alerts" aria-selected="false">Alerts</button>
+      <button type="button" class="eo-insp-tab" role="tab" data-tab="rules" aria-selected="false">Rules</button>
+      <button type="button" class="eo-insp-tab" role="tab" data-tab="assessment" aria-selected="false">Assessment</button>
+      <button type="button" class="eo-insp-tab" role="tab" data-tab="planning" aria-selected="true">Planning</button>
+    </div>
+
+    <div class="eo-insp-body eo-insp-pane" data-pane="telemetry" hidden=""><div class="eo-tel">
+    <div class="eo-tel-notice" data-slot="notice">SIMULATED TELEMETRY — NOT LIVE INDUSTRIAL DATA</div>
+    <div class="eo-tel-status" data-slot="status" hidden=""></div>
+    <div class="eo-tel-clock">
+      <div><span class="muted">Simulated time</span> <b data-slot="clock">--:--:--</b></div>
+      <div data-slot="playstate" class="muted"></div>
+      <div data-slot="scenario" class="muted" style="grid-column: span 2"></div>
+      <div data-slot="source" class="muted" style="grid-column: span 2"></div>
+    </div>
+    <div class="eo-tel-cards" data-slot="cards"><button type="button" class="eo-tel-card" data-sensor="TT-101A-BDE" title="TT-101A-BDE — DE Bearing Housing Temperature">
+      <div class="row"><span class="id" title="TT-101A-BDE">TEMP · TT-101A-BDE</span><span class="cond" data-r="cond" hidden=""></span></div>
+      <div class="row"><span><span class="val" data-r="val">—</span><span class="unit">°C</span></span><span class="state" data-r="state"></span></div>
+      <div class="detail" data-r="detail"></div>
+      <div class="trend" data-r="trend"></div></button><button type="button" class="eo-tel-card" data-sensor="VT-101A-BDE" title="VT-101A-BDE — DE Bearing Radial Vibration">
+      <div class="row"><span class="id" title="VT-101A-BDE">VIB · VT-101A-BDE</span><span class="cond" data-r="cond" hidden=""></span></div>
+      <div class="row"><span><span class="val" data-r="val">—</span><span class="unit">mm/s RMS</span></span><span class="state" data-r="state"></span></div>
+      <div class="detail" data-r="detail"></div>
+      <div class="trend" data-r="trend"></div></button><button type="button" class="eo-tel-card" data-sensor="PT-101A-SUC" title="PT-101A-SUC — Pump Suction Nozzle Pressure">
+      <div class="row"><span class="id" title="PT-101A-SUC">P-SUC · PT-101A-SUC</span><span class="cond" data-r="cond" hidden=""></span></div>
+      <div class="row"><span><span class="val" data-r="val">—</span><span class="unit">bar(g)</span></span><span class="state" data-r="state"></span></div>
+      <div class="detail" data-r="detail"></div>
+      <div class="trend" data-r="trend"></div></button><button type="button" class="eo-tel-card" data-sensor="PT-101A-DIS" title="PT-101A-DIS — Pump Discharge Nozzle Pressure">
+      <div class="row"><span class="id" title="PT-101A-DIS">P-DIS · PT-101A-DIS</span><span class="cond" data-r="cond" hidden=""></span></div>
+      <div class="row"><span><span class="val" data-r="val">—</span><span class="unit">bar(g)</span></span><span class="state" data-r="state"></span></div>
+      <div class="detail" data-r="detail"></div>
+      <div class="trend" data-r="trend"></div></button><button type="button" class="eo-tel-card" data-sensor="FT-101A-DIS" title="FT-101A-DIS — Discharge Line Flow Meter">
+      <div class="row"><span class="id" title="FT-101A-DIS">FLOW · FT-101A-DIS</span><span class="cond" data-r="cond" hidden=""></span></div>
+      <div class="row"><span><span class="val" data-r="val">—</span><span class="unit">m³/h</span></span><span class="state" data-r="state"></span></div>
+      <div class="detail" data-r="detail"></div>
+      <div class="trend" data-r="trend"></div></button></div>
+    <div class="eo-tel-chartcard">
+      <div class="eo-insp-sec-hdr"><span data-slot="chart-title"></span><span class="eo-tel-windows" data-slot="windows"><button type="button" data-window="300000">5 min</button><button type="button" data-window="900000">15 min</button><button type="button" data-window="1800000">30 min</button><button type="button" data-window="3600000">1 h</button></span></div>
+      <canvas data-slot="chart" aria-label="Sensor history chart"></canvas>
+      <dl class="eo-tel-stats" data-slot="stats"></dl>
+      <div class="eo-tel-legend">Line: simulated measurement · Shaded: no data / disconnected (never bridged) · Band: illustrative reference range · Dashed coloured lines: illustrative monitoring limits (not engineering approved) · Markers: alert activation / recovery / evidence. Min / max / mean / rate use the last 15 min of valid 30 s history samples; the current reading may be newer.</div>
+      <div class="eo-tel-limits" data-slot="limits-note" hidden=""></div>
+    </div>
+    <div class="eo-tel-sim" data-slot="sim">
+      <div class="ttl">Simulation Controls — Demonstration Only</div>
+      <div class="row">
+        <select data-slot="scenario-select" aria-label="Simulation scenario"><option value="A-normal">A — Normal Operation</option><option value="B-high-vibration">B — High Vibration</option><option value="C-high-bearing-temperature">C — High Bearing Temperature</option><option value="D-reduced-performance">D — Reduced Pump Performance</option><option value="E-data-unavailable">E — Sensor Data Unavailable</option></select>
+      </div>
+      <div class="row">
+        <button type="button" data-sim="play">▶ Play</button>
+        <button type="button" data-sim="pause">❚❚ Pause</button>
+        <button type="button" data-sim="speed1">1×</button>
+        <button type="button" data-sim="speed5">5×</button>
+        <button type="button" data-sim="reset">↺ Reset</button>
+      </div>
+      <div class="desc" data-slot="scenario-desc"></div>
+      <div class="note">Changes simulated data only. Read-only demonstration with no connection to any physical equipment. SIMULATED TELEMETRY — NOT LIVE INDUSTRIAL DATA</div>
+    </div>
+  </div></div>
+    <div class="eo-insp-body eo-insp-pane" data-pane="alerts" hidden=""><div class="eo-alr">
+    <div class="eo-alr-notice">RULE-BASED INSPECTION INDICATION — NOT CONFIRMED FAULT DIAGNOSIS<br>ILLUSTRATIVE MONITORING LIMITS — NOT ENGINEERING APPROVED</div>
+    <div class="eo-alr-filters">
+      <select data-f="severity" aria-label="Filter by severity"><option value="">All severities</option><option value="NORMAL">Normal</option><option value="MONITOR">Monitor</option><option value="INSPECTION_REQUIRED">Inspection Required</option><option value="CRITICAL">Critical</option><option value="CANNOT_EVALUATE">Cannot Evaluate</option></select>
+      <select data-f="state" aria-label="Filter by state"><option value="">Open + resolved</option><option value="PENDING">Pending</option><option value="ACTIVE">Active</option><option value="ACKNOWLEDGED">Acknowledged</option><option value="RESOLVED">Resolved</option></select>
+      <select data-f="category" aria-label="Filter by category"><option value="">All categories</option><option value="mechanical">Mechanical</option><option value="data_availability">Data availability</option></select>
+      <select data-f="sort" aria-label="Sort"><option value="severity">Sort: severity</option><option value="time">Sort: time</option><option value="state">Sort: state</option></select>
+      <button type="button" data-f="openOnly" aria-pressed="true">Open only</button>
+    </div>
+    <div class="eo-alr-list" data-slot="list"></div>
+    <div class="eo-alr-detail" data-slot="detail" hidden=""></div>
+  </div></div>
+    <div class="eo-insp-body eo-insp-pane" data-pane="rules" hidden=""><div class="eo-cfg">
+    <div class="eo-cfg-notice">ILLUSTRATIVE MONITORING LIMITS — NOT ENGINEERING APPROVED</div>
+    <div class="eo-cfg-hdr">
+      <div>Active configuration <b data-slot="ver"></b><div class="meta" data-slot="mod" style="color:#94a3b8;font-size:10.5px"></div></div>
+      <button type="button" data-act="restore">Restore defaults</button>
+    </div>
+    <div class="eo-cfg-err" data-slot="err" hidden=""></div>
+    <div class="eo-cfg-list" data-slot="list"></div>
+  </div></div>
+    <div class="eo-insp-body eo-insp-pane" data-pane="assessment" hidden=""><div class="eo-assessment"><div class="asm-notice"><strong>VIRTUAL PRELIMINARY ASSESSMENT — PHYSICAL VERIFICATION REQUIRED</strong><span>SIMULATED TELEMETRY — NOT LIVE INDUSTRIAL DATA · ILLUSTRATIVE MONITORING LIMITS — NOT ENGINEERING APPROVED</span></div><div class="asm-meta"><small>Saved in this browser profile and origin.</small><span></span></div><div class="asm-feedback" role="status"></div><nav aria-label="Assessment sections"></nav><div class="asm-body"></div></div></div>
+    <div class="eo-insp-body eo-insp-pane" data-pane="planning"><div class="eo-planning"><div class="pln-notice"><strong>PRE-JOB PREPARATION DOCUMENT — NOT MAINTENANCE AUTHORIZATION</strong><span>Planning suggestions require physical verification and review against approved equipment information. Suggested tools and potential spare parts are preparation prompts only; availability and compatibility must be verified.</span></div><div class="pln-meta"><small>Plans saved in this browser profile and origin.</small><span title="Last saved: 12/9/2026, 11:32:00 AM">saved</span></div><div class="pln-feedback" role="status"></div><nav aria-label="Planning sections"><button type="button">Plan List</button><button type="button" aria-current="page">Plan Overview</button><button type="button">Assessment Evidence</button><button type="button">Inspection Requirements</button><button type="button">Tools</button><button type="button">Spare Parts</button><button type="button">Preparation Checklist</button><button type="button">Outstanding Requirements</button><button type="button">Report Preview</button></nav><div class="pln-body"><section class="pln-card"><h4>Plan overview</h4><div class="pln-metrics"><div class="pln-metric"><small>Reference</small><strong>VPA-0001</strong></div><div class="pln-metric"><small>Source</small><strong>ASM-1796802283442-a961b6f93596f231 · rev 1</strong></div><div class="pln-metric"><small>Equipment</small><strong>P-101A · Crude Oil Transfer Centrifugal Pump</strong></div><div class="pln-metric"><small>Priority</small><strong>not assigned</strong></div><div class="pln-metric"><small>Captured alerts</small><strong>1</strong></div><div class="pln-metric"><small>Preparation status</small><strong>not started</strong></div><div class="pln-metric"><small>Resources</small><strong>0 tools · 0 parts</strong></div><div class="pln-metric"><small>Last saved</small><strong>12/9/2026, 11:32:00 AM</strong></div></div><div class="pln-warning">PROVISIONAL SOURCE — the assessment was incomplete when captured.</div><label>Plan title<input></label><label>Purpose<textarea></textarea></label><label>Estimated duration (minutes, preliminary)<input type="number" min="1"></label><button class="pln-primary" type="button">Save overview</button><p>Preparation documentation has not started.</p><small>Preparation documentation complete does not mean safe to operate, safe to maintain, or authorized to begin work.</small><button type="button">Mark reviewed</button></section></div></div></div>
+
+    <div class="eo-insp-body eo-insp-pane" data-pane="equipment" hidden="">
+      <button class="eo-insp-btn" data-act="assess-equipment">Start virtual equipment assessment</button>
+      <div class="eo-insp-card" data-slot="detail-card">
+      <div class="eo-insp-sec-hdr">
+        <span>Equipment Selection · P-101</span>
+        <span> Mode: ASSEMBLED</span>
+      </div>
+      <div class="eo-insp-detail-title">Click any pump component or sensor marker</div>
+      <div class="eo-insp-detail-p">
+        Select exterior or internal components directly on <b>P-101</b> in the 3D scene or from the manifest below to review mechanical function, sensor mounting points, and pre-job inspection considerations.
+      </div>
+    </div>
+
+      <div class="eo-insp-card">
+        <div class="eo-insp-sec-hdr">
+          <span>Mechanical Components (14)</span>
+          <span data-slot="internals-badge">Internals: unloaded</span>
+        </div>
+        <div class="eo-insp-items" data-slot="comp-list"><button type="button" class="eo-insp-item"><span>Fabricated Steel Baseplate</span><span class="eo-insp-tag">EXT · baseplate</span></button><button type="button" class="eo-insp-item"><span>TEFC Electric Drive Motor</span><span class="eo-insp-tag">EXT · electric_motor</span></button><button type="button" class="eo-insp-item"><span>Safety Coupling Guard</span><span class="eo-insp-tag">EXT · coupling_guard</span></button><button type="button" class="eo-insp-item"><span>Power-End Bearing Housing</span><span class="eo-insp-tag">EXT · bearing_housing</span></button><button type="button" class="eo-insp-item"><span>Volute Pump Casing</span><span class="eo-insp-tag">EXT · pump_casing</span></button><button type="button" class="eo-insp-item"><span>Mechanical Seal Flush Piping</span><span class="eo-insp-tag">EXT · seal_flush_piping</span></button><button type="button" class="eo-insp-item"><span>Suction Spool &amp; Isolation Valve</span><span class="eo-insp-tag">EXT · suction_spool</span></button><button type="button" class="eo-insp-item"><span>Discharge Riser, Valve &amp; Meter Run</span><span class="eo-insp-tag">EXT · discharge_spool</span></button><button type="button" class="eo-insp-item"><span>Flexible Disc Spacer Coupling</span><span class="eo-insp-tag">INT · coupling</span></button><button type="button" class="eo-insp-item"><span>Non-Drive-End (Outboard) Bearing</span><span class="eo-insp-tag">INT · bearing_nde</span></button><button type="button" class="eo-insp-item"><span>Pump Rotor Shaft &amp; Sleeve</span><span class="eo-insp-tag">INT · shaft</span></button><button type="button" class="eo-insp-item"><span>Drive-End (Inboard) Radial Bearing</span><span class="eo-insp-tag">INT · bearing_de</span></button><button type="button" class="eo-insp-item"><span>Cartridge Mechanical Seal Assembly</span><span class="eo-insp-tag">INT · mechanical_seal</span></button><button type="button" class="eo-insp-item"><span>Closed Shrouded Centrifugal Impeller</span><span class="eo-insp-tag">INT · impeller</span></button></div>
+      </div>
+
+      <div class="eo-insp-card">
+        <div class="eo-insp-sec-hdr">
+          <span>Spatial Sensor Anchors (5)</span>
+          <span>Simulated values</span>
+        </div>
+        <div class="eo-insp-items" data-slot="sensor-list"><button type="button" class="eo-insp-item"><span><b>TT-101A-BDE</b> · Bearing Temperature</span><span class="eo-insp-tag" data-live="TT-101A-BDE" title="TT-101A-BDE" style="color: rgb(107, 118, 130);">NO DATA</span></button><button type="button" class="eo-insp-item"><span><b>VT-101A-BDE</b> · Radial Vibration</span><span class="eo-insp-tag" data-live="VT-101A-BDE" title="VT-101A-BDE" style="color: rgb(107, 118, 130);">NO DATA</span></button><button type="button" class="eo-insp-item"><span><b>PT-101A-SUC</b> · Suction Pressure</span><span class="eo-insp-tag" data-live="PT-101A-SUC" title="PT-101A-SUC" style="color: rgb(107, 118, 130);">NO DATA</span></button><button type="button" class="eo-insp-item"><span><b>PT-101A-DIS</b> · Discharge Pressure</span><span class="eo-insp-tag" data-live="PT-101A-DIS" title="PT-101A-DIS" style="color: rgb(107, 118, 130);">NO DATA</span></button><button type="button" class="eo-insp-item"><span><b>FT-101A-DIS</b> · Volumetric Flow Rate</span><span class="eo-insp-tag" data-live="FT-101A-DIS" title="FT-101A-DIS" style="color: rgb(107, 118, 130);">NO DATA</span></button></div>
+      </div>
+
+      <div class="eo-insp-card">
+        <div class="eo-insp-sec-hdr">
+          <span>Illustrative Technical Specifications</span>
+          <span>Fictional Ref</span>
+        </div>
+        <div class="eo-insp-detail-p">Horizontal, radially split, single-stage end-suction top-discharge overhung centrifugal transfer pump driven via a flexible disc spacer coupling by an outdoor TEFC induction motor (fictional illustrative configuration).</div>
+        <dl class="eo-insp-specs">
+          <dt>Configuration</dt><dd>Horizontal End-Suction Overhung (Back-Pull-Out)</dd><dt>Illustrative Service</dt><dd>Stabilized Crude Transfer (TK-101–104 → Export)</dd><dt>Illustrative Design Flow</dt><dd>130</dd><dt>Illustrative Differential Head</dt><dd>88</dd><dt>Nominal Shaft Speed</dt><dd>2,970</dd><dt>Illustrative Driver Rating</dt><dd>75 kW · 400 V · 3-Ph TEFC</dd><dt>Seal Arrangement</dt><dd>Single Cartridge Seal · Flush Plan 11</dd><dt>Bearing Arrangement</dt><dd>DE Deep-Groove Radial / NDE Paired Angular-Contact</dd>
+        </dl>
+      </div>
+    </div>
+  </aside></body></html>
