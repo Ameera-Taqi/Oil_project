@@ -1,0 +1,28 @@
+:root {
+  --eo-navy: #0b1c2c;
+  --eo-navy-mid: #123047;
+  --eo-teal: #1a7a6d;
+  --eo-teal-soft: #d7ebe7;
+  --eo-slate: #5b6b7c;
+  --eo-slate-soft: #e8eef3;
+  --eo-surface: #f5f7f9;
+  --eo-paper: #ffffff;
+  --eo-line: #cfd8e3;
+  --eo-ink: #14202b;
+  --eo-muted: #5a6876;
+  --eo-accent: #d9a441;
+  --eo-focus: #0ea5e9;
+  --eo-sev-normal: #1f7a4d;
+  --eo-sev-monitor: #c9a227;
+  --eo-sev-inspection: #c45c16;
+  --eo-sev-critical: #b42318;
+  --eo-sev-unavailable: #6b7280;
+  --eo-radius: 10px;
+  --eo-shadow: 0 10px 30px rgba(11, 28, 44, 0.08);
+  --eo-font: "IBM Plex Sans", "Segoe UI", system-ui, sans-serif;
+  --eo-mono: "IBM Plex Mono", ui-monospace, Menlo, monospace;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation: none !important; transition: none !important; scroll-behavior: auto !important; }
+}

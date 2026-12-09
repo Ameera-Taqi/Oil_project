@@ -241,10 +241,25 @@ export function createOverlay({
   });
   stats.setAttribute('aria-pressed', String(!!statsVisible));
 
+  const portalBtn = button(
+    '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 6h16M4 12h16M4 18h10"/><path d="M14 18l6-6-6-6"/></svg>',
+    'Portal',
+    'Return to Maintenance Web Portal (preserves simulation and draft records)',
+    () => {
+      if (renderer.xr.isPresenting) {
+        console.warn('[EcoOil] Exit immersive VR before returning to the portal.');
+        return;
+      }
+      location.hash = '#/dashboard';
+    },
+    'eo-cta',
+  );
+
   const sep = () => el('span', 'sep');
   bar.append(
     vrSlot,
     sep(),
+    portalBtn,
     locateBtn,
     inspectBtn,
     explodeBtn,

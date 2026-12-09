@@ -128,12 +128,14 @@ const diagnostics = createDiagnostics(renderer, { visible: params.has('stats') |
 diagnostics.info.framebufferScale = FRAMEBUFFER_SCALE;
 diagnostics.info.extra.profile = `${profile.name} (${DEVICE})`;
 
-// ------------------------------------------------------------------ Digital Twin domain & store (Phase 3)
-const catalog = createStaticAssetCatalogProvider();
-const twinStore = createTwinStore(catalog);
-let assessmentRepository = createIndexedDbAssessmentRepository();
-let assessmentStorage = await assessmentRepository.init();
-if (!assessmentStorage.available) {
+// ------------------------------------------------------------------ Digital Twin / telemetry composition (Phase 3–8)
+// Prefer the shared ApplicationContext so portal and oilfield never duplicate clocks or repositories.
+const sharedCtx = typeof window !== 'undefined' ? window.__ecoOilAppContext : null;
+const catalog = sharedCtx?.catalog ?? createStaticAssetCatalogProvider();
+const twinStore = sharedCtx?.twinStore ?? createTwinStore(catalog);
+let assessmentRepository = sharedCtx?.assessmentRepository ?? createIndexedDbAssessmentRepository();
+let assessmentStorage = sharedCtx?.assessmentStorage ?? await assessmentRepository.init();
+if (!sharedCtx && !assessmentStorage.available) {
   const reason = assessmentStorage.message;
   assessmentRepository = createMemoryAssessmentRepository();
   assessmentStorage = {
@@ -142,10 +144,10 @@ if (!assessmentStorage.available) {
   };
   console.warn('[EcoOil] Assessment persistence unavailable; using session memory only.', reason);
 }
-const assessment = createAssessmentService({ repository: assessmentRepository, catalog });
-let planningRepository = createIndexedDbPlanningRepository();
-let planningStorage = await planningRepository.init();
-if (!planningStorage.available) {
+const assessment = sharedCtx?.assessment ?? createAssessmentService({ repository: assessmentRepository, catalog });
+let planningRepository = sharedCtx?.planningRepository ?? createIndexedDbPlanningRepository();
+let planningStorage = sharedCtx?.planningStorage ?? await planningRepository.init();
+if (!sharedCtx && !planningStorage.available) {
   const reason = planningStorage.message;
   planningRepository = createMemoryPlanningRepository();
   planningStorage = {
@@ -154,36 +156,34 @@ if (!planningStorage.available) {
   };
   console.warn('[EcoOil] Planning persistence unavailable; using session memory only.', reason);
 }
-const planning = createPreJobPlanningService({ repository: planningRepository });
-const reportRepository = createMemoryReportRepository();
+const planning = sharedCtx?.planning ?? createPreJobPlanningService({ repository: planningRepository });
+const reportRepository = sharedCtx?.reports ?? createMemoryReportRepository();
 
-// ------------------------------------------------------------------ telemetry composition root (Phase 4)
-// The only place that knows the concrete provider. Everything else depends on TelemetryService,
-// ITelemetryStreamPort and ISimulationControlPort, so a read-only real provider can replace the
-// simulation here without UI changes. Deep links: ?scenario=A..E  ?speed=5  ?paused=1  ?panel=telemetry
+// Telemetry composition root (Phase 4). Shared context owns a single simulation clock.
 const requestedScenario = params.get('scenario') ? findScenario(params.get('scenario')) : null;
-const telemetryRuntime = createSimulationTelemetryProvider({
+const telemetryRuntime = sharedCtx?.telemetryRuntime ?? createSimulationTelemetryProvider({
   catalog,
   scenarioId: requestedScenario?.id,
   speed: params.get('speed') === '5' ? 5 : 1,
   playing: params.get('paused') !== '1',
 });
-const telemetryService = createTelemetryService({
+const telemetryService = sharedCtx?.telemetry ?? createTelemetryService({
   provider: telemetryRuntime.provider,
   catalog,
   ranges: createIllustrativeRangeProvider(),
   config: withFreshnessTimeouts(DEFAULT_TELEMETRY_SERVICE_CONFIG, DEFAULT_SIMULATION_CONFIG.sensors),
 });
 const telemetryUi = { service: telemetryService, control: telemetryRuntime.control };
-telemetryService.start();
-const conditionEngine = createConditionMonitoringEngine({
+if (!sharedCtx) telemetryService.start();
+else if (requestedScenario) telemetryRuntime.control.selectScenario(requestedScenario.id);
+if (params.get('speed') === '5') telemetryRuntime.control.setSpeed(5);
+if (params.get('paused') === '1') telemetryRuntime.control.pause();
+const conditionEngine = sharedCtx?.monitoring ?? createConditionMonitoringEngine({
   telemetry: telemetryService,
   catalog,
   config: DEMO_P101_V1,
 });
-// Freeze provider time, rule version, run provenance and bounded histories at the explicit user action.
-// The alert keeps its OWN historical run/config even when starting from an older, resolved indication.
-function buildEvidenceFromLive(alert = null) {
+const buildEvidenceFromLive = sharedCtx?.buildEvidenceFromLive ?? ((alert = null) => {
   const state = telemetryService.getState();
   if (!state.source) throw new Error('Telemetry is not available for evidence capture.');
   const config = conditionEngine.getConfiguration() ?? DEMO_P101_V1;
@@ -204,17 +204,39 @@ function buildEvidenceFromLive(alert = null) {
     })),
     inspectionAreas: config.inspectionAreas.filter(area => alert?.inspectionAreaIds.includes(area.id)), limitations,
   };
-}
-async function startAlertAssessment(alert, forceNew = false) {
+});
+const startAlertAssessment = sharedCtx?.startAlertAssessment ?? (async (alert, forceNew = false) => {
   const input = { alert, evidence: buildEvidenceFromLive(alert) };
   return forceNew ? { kind: 'created', assessment: await assessment.createFromAlertForceNew(input) }
     : assessment.createFromAlert(input);
-}
-window.addEventListener('pagehide', () => {
-  conditionEngine.dispose();
-  telemetryService.dispose();
-  telemetryRuntime.provider.dispose();
 });
+if (!sharedCtx) {
+  window.addEventListener('pagehide', () => {
+    conditionEngine.dispose();
+    telemetryService.dispose();
+    telemetryRuntime.provider.dispose();
+  });
+}
+
+/** Suspend rendering when portal is visible; keep WebGL context and XR session handlers alive. */
+let oilfieldSuspended = document.documentElement.classList.contains('eo-portal-mode');
+window.__ecoOilOilfieldLifecycle = {
+  isMounted: true,
+  suspend() {
+    oilfieldSuspended = true;
+    if (renderer?.domElement) renderer.domElement.style.visibility = 'hidden';
+    document.querySelectorAll('.eo-ui').forEach((n) => { n.style.visibility = 'hidden'; });
+  },
+  resume() {
+    oilfieldSuspended = false;
+    if (renderer?.domElement) {
+      renderer.domElement.style.visibility = '';
+      renderer.setSize(window.innerWidth, window.innerHeight);
+    }
+    document.querySelectorAll('.eo-ui').forEach((n) => { n.style.visibility = ''; });
+  },
+};
+if (oilfieldSuspended) window.__ecoOilOilfieldLifecycle.suspend();
 
 // ------------------------------------------------------------------ lighting & environment
 createSky(renderer, scene, SUN_DIRECTION, { cloudCoverage: 0 });
@@ -1234,12 +1256,14 @@ function measurePasses() {
 const viewer = new THREE.Vector3();
 const viewDir = new THREE.Vector3();
 renderer.setAnimationLoop((timestamp) => {
+  const xrPresenting = renderer.xr.isPresenting;
+  if (oilfieldSuspended && !xrPresenting) return;
   timer.update(timestamp);
   const dt = Math.min(timer.getDelta(), 0.1);
   const t = timer.getElapsed();
   updateWind(t);
   updateLocomotion(dt);
-  const xr = renderer.xr.isPresenting;
+  const xr = xrPresenting;
   if (!xr) {
     updateViewTween(dt);
     if (desktopWalk.active) desktopWalk.update(dt);

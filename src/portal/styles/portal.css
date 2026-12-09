@@ -1,0 +1,110 @@
+@import '../../design-system/tokens.css';
+
+html.eo-portal-mode, html.eo-portal-mode body {
+  margin: 0; min-height: 100%; overflow: auto; background: var(--eo-surface);
+  color: var(--eo-ink); font: 14px/1.45 var(--eo-font);
+}
+html.eo-oilfield-mode, html.eo-oilfield-mode body { overflow: hidden; background: #0b1020; }
+html.eo-oilfield-mode .eo-portal-root { display: none !important; }
+html.eo-portal-mode .eo-oilfield-host { display: none !important; }
+
+.eo-portal-root { min-height: 100vh; display: grid; grid-template-columns: 248px 1fr; }
+.eo-portal-root.collapsed { grid-template-columns: 76px 1fr; }
+.eo-side {
+  background: linear-gradient(180deg, var(--eo-navy) 0%, var(--eo-navy-mid) 100%);
+  color: #e8eef5; padding: 1rem 0.75rem; display: flex; flex-direction: column; gap: 1rem;
+  position: sticky; top: 0; height: 100vh; box-sizing: border-box;
+}
+.eo-side-brand { display: grid; gap: 0.15rem; padding: 0.35rem 0.55rem 0.85rem; border-bottom: 1px solid rgba(255,255,255,0.12); }
+.eo-side-brand strong { font-size: 1.15rem; letter-spacing: 0.02em; }
+.eo-side-brand span { font-size: 0.72rem; opacity: 0.75; line-height: 1.35; }
+.eo-nav { display: grid; gap: 0.2rem; }
+.eo-nav a {
+  color: inherit; text-decoration: none; border-radius: 8px; padding: 0.55rem 0.65rem;
+  display: flex; gap: 0.55rem; align-items: center; font-weight: 600; font-size: 0.92rem;
+}
+.eo-nav a:hover, .eo-nav a[aria-current="page"] { background: rgba(26, 122, 109, 0.35); }
+.eo-nav a:focus-visible { outline: 2px solid var(--eo-focus); outline-offset: 1px; }
+.eo-side-foot { margin-top: auto; padding: 0.65rem; font-size: 0.72rem; opacity: 0.7; display: grid; gap: 0.35rem; }
+.eo-main { display: grid; grid-template-rows: auto 1fr; min-width: 0; }
+.eo-top {
+  display: flex; justify-content: space-between; gap: 1rem; align-items: center;
+  padding: 0.75rem 1.25rem; background: var(--eo-paper); border-bottom: 1px solid var(--eo-line);
+  position: sticky; top: 0; z-index: 5;
+}
+.eo-top-sim {
+  font: 650 11px/1.3 var(--eo-mono); color: #7a4e00; background: #fff4d6;
+  border: 1px solid #e7c56a; border-radius: 999px; padding: 0.35rem 0.7rem;
+}
+.eo-content { padding: 1.25rem; display: grid; gap: 1rem; align-content: start; }
+.eo-page-header { display: flex; justify-content: space-between; gap: 1rem; align-items: start; flex-wrap: wrap; }
+.eo-page-header h1 { margin: 0; font-size: 1.55rem; letter-spacing: -0.02em; }
+.eo-page-actions { display: flex; flex-wrap: wrap; gap: 0.5rem; }
+.eo-muted { color: var(--eo-muted); margin: 0.25rem 0 0; }
+.eo-disclaimer {
+  border-left: 3px solid var(--eo-accent); background: #fff8e8; color: #5c4818;
+  padding: 0.55rem 0.75rem; border-radius: 0 8px 8px 0; font: 600 11px/1.4 var(--eo-mono);
+}
+.eo-grid { display: grid; gap: 0.85rem; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); }
+.eo-metric, .eo-card {
+  background: var(--eo-paper); border: 1px solid var(--eo-line); border-radius: var(--eo-radius);
+  box-shadow: var(--eo-shadow); padding: 0.9rem 1rem;
+}
+.eo-metric-label { font-size: 0.75rem; text-transform: uppercase; letter-spacing: 0.04em; color: var(--eo-muted); font-weight: 700; }
+.eo-metric-value { font: 700 1.55rem/1.2 var(--eo-mono); margin-top: 0.25rem; font-variant-numeric: tabular-nums; }
+.eo-metric-hint { margin-top: 0.35rem; font-size: 0.78rem; color: var(--eo-muted); }
+.eo-card h2, .eo-card h3 { margin: 0 0 0.55rem; font-size: 1.05rem; }
+.eo-table-wrap { overflow: auto; border: 1px solid var(--eo-line); border-radius: var(--eo-radius); background: var(--eo-paper); }
+.eo-table { width: 100%; border-collapse: collapse; font-size: 0.9rem; }
+.eo-table th, .eo-table td { padding: 0.55rem 0.7rem; border-bottom: 1px solid var(--eo-line); text-align: left; vertical-align: top; }
+.eo-table th { background: var(--eo-slate-soft); font-size: 0.75rem; text-transform: uppercase; letter-spacing: 0.04em; }
+.eo-table tr:hover td { background: #f7fbfa; }
+.eo-btn {
+  appearance: none; border: 1px solid var(--eo-line); background: var(--eo-paper); color: var(--eo-ink);
+  border-radius: 8px; padding: 0.45rem 0.75rem; font: 650 0.88rem/1.2 var(--eo-font); cursor: pointer;
+}
+.eo-btn:hover { border-color: var(--eo-teal); }
+.eo-btn:focus-visible { outline: 2px solid var(--eo-focus); outline-offset: 1px; }
+.eo-btn-primary { background: var(--eo-teal); border-color: var(--eo-teal); color: white; }
+.eo-btn-primary:hover { filter: brightness(0.95); }
+.eo-badge {
+  display: inline-flex; align-items: center; border-radius: 999px; padding: 0.15rem 0.5rem;
+  font: 700 10px/1.3 var(--eo-mono); border: 1px solid var(--eo-line); background: var(--eo-slate-soft);
+}
+.eo-badge-ok { background: #e5f6ec; color: var(--eo-sev-normal); border-color: #9fd5b3; }
+.eo-badge-warn { background: #fff6d9; color: #7a5b00; border-color: #e7c56a; }
+.eo-badge-danger { background: #fde8e6; color: var(--eo-sev-critical); border-color: #f0b0a8; }
+.eo-badge-info { background: var(--eo-teal-soft); color: #0f5a51; border-color: #9ecfc6; }
+.eo-empty { padding: 1.5rem; text-align: left; border: 1px dashed var(--eo-line); border-radius: var(--eo-radius); background: #fbfcfd; }
+.eo-empty h3 { margin: 0 0 0.35rem; }
+.eo-toolbar { display: flex; flex-wrap: wrap; gap: 0.5rem; align-items: end; }
+.eo-field { display: grid; gap: 0.25rem; font-size: 0.8rem; color: var(--eo-muted); font-weight: 650; }
+.eo-field input, .eo-field select, .eo-field textarea {
+  min-width: 12rem; border: 1px solid var(--eo-line); border-radius: 8px; padding: 0.45rem 0.55rem;
+  font: 0.9rem/1.3 var(--eo-font); color: var(--eo-ink); background: white;
+}
+.eo-split { display: grid; gap: 1rem; grid-template-columns: 1.4fr 1fr; }
+.eo-oilfield-card {
+  display: grid; gap: 0.75rem; grid-template-columns: 1.2fr 1fr; align-items: center;
+  background: linear-gradient(135deg, #0b1c2c, #1a7a6d); color: white; border-radius: 14px; overflow: hidden;
+  border: 1px solid #0f3b34;
+}
+.eo-oilfield-card .copy { padding: 1.1rem 1.2rem; display: grid; gap: 0.55rem; }
+.eo-oilfield-card img { width: 100%; height: 180px; object-fit: cover; display: block; opacity: 0.92; }
+.eo-list { display: grid; gap: 0.45rem; margin: 0; padding: 0; list-style: none; }
+.eo-list li { display: flex; justify-content: space-between; gap: 0.75rem; padding: 0.45rem 0; border-bottom: 1px solid var(--eo-line); }
+.eo-workflow { display: flex; flex-wrap: wrap; gap: 0.4rem; align-items: center; }
+.eo-workflow span {
+  background: var(--eo-slate-soft); border: 1px solid var(--eo-line); border-radius: 999px; padding: 0.35rem 0.7rem; font-weight: 700; font-size: 0.8rem;
+}
+.eo-report-frame { width: 100%; min-height: 70vh; border: 1px solid var(--eo-line); border-radius: var(--eo-radius); background: white; }
+
+@media (max-width: 1100px) {
+  .eo-portal-root, .eo-portal-root.collapsed { grid-template-columns: 1fr; }
+  .eo-side { position: relative; height: auto; }
+  .eo-split, .eo-oilfield-card { grid-template-columns: 1fr; }
+}
+@media (max-width: 720px) {
+  .eo-content { padding: 0.85rem; }
+  .eo-field input, .eo-field select { min-width: 0; width: 100%; }
+}
