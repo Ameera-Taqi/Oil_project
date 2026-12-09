@@ -327,22 +327,22 @@ export function createInspectionWorkspace(
           <div class="eo-insp-title">${asset.name}</div>
           <div class="eo-insp-sub">Discipline: Mechanical Maintenance · ${asset.parentSkidName}</div>
         </div>
-        <button type="button" class="eo-insp-iconbtn" data-act="close" title="Close inspection workspace (Esc)">✕</button>
+        <button type="button" class="eo-insp-iconbtn" data-act="close" title="Close inspection workspace (Esc)" data-tip="Close inspection workspace (Esc)">✕</button>
       </div>
       <span class="eo-insp-pill">Illustrative Prototype · Simulated Telemetry — Not Live Data</span>
     </div>
 
     <div class="eo-insp-controls">
       <div class="eo-insp-modes" role="group" aria-label="Inspection visualization modes">
-        <button type="button" class="eo-insp-btn" data-mode="assembled">Assembled</button>
-        <button type="button" class="eo-insp-btn" data-mode="internal">Internals</button>
-        <button type="button" class="eo-insp-btn" data-mode="cutaway">Cutaway</button>
-        <button type="button" class="eo-insp-btn" data-mode="exploded">Exploded</button>
+        <button type="button" class="eo-insp-btn" data-mode="assembled" data-tip="Show the assembled exterior pump model">Assembled</button>
+        <button type="button" class="eo-insp-btn" data-mode="internal" data-tip="Show internal components for virtual inspection">Internals</button>
+        <button type="button" class="eo-insp-btn" data-mode="cutaway" data-tip="Show a cutaway view through the pump casing">Cutaway</button>
+        <button type="button" class="eo-insp-btn" data-mode="exploded" data-tip="Separate components in Exploded View for clearer inspection">Exploded</button>
       </div>
 
       <div class="eo-insp-slider-row">
         <label for="eo-explode-range">Explode View</label>
-        <input id="eo-explode-range" type="range" min="0" max="100" step="1" value="0" />
+        <input id="eo-explode-range" type="range" min="0" max="100" step="1" value="0" title="Adjust Exploded View separation" data-tip="Adjust Exploded View separation between components" />
         <span class="eo-insp-slider-val" data-slot="explode-val">0%</span>
       </div>
 
@@ -351,21 +351,21 @@ export function createInspectionWorkspace(
       </div>
 
       <div class="eo-insp-actions">
-        <button type="button" class="eo-insp-btn" data-act="sensors">Sensor Locations (${sensors.length})</button>
-        <button type="button" class="eo-insp-btn" data-act="focus">Focus Camera</button>
-        <button type="button" class="eo-insp-btn" data-act="reset">Reset</button>
+        <button type="button" class="eo-insp-btn" data-act="sensors" data-tip="Show or hide spatial sensor location markers on P-101">Sensor Locations (${sensors.length})</button>
+        <button type="button" class="eo-insp-btn" data-act="focus" data-tip="Move the camera to focus on P-101">Focus Camera</button>
+        <button type="button" class="eo-insp-btn" data-act="reset" data-tip="Reset inspection view and selection">Reset</button>
       </div>
     </div>
 
     <div class="eo-insp-condition" data-slot="condition" hidden></div>
 
     <div class="eo-insp-tabs" role="tablist" data-slot="tabs">
-      <button type="button" class="eo-insp-tab" role="tab" data-tab="equipment">Equipment</button>
-      <button type="button" class="eo-insp-tab" role="tab" data-tab="telemetry">Telemetry</button>
-      <button type="button" class="eo-insp-tab" role="tab" data-tab="alerts">Alerts</button>
-      <button type="button" class="eo-insp-tab" role="tab" data-tab="rules">Rules</button>
-      <button type="button" class="eo-insp-tab" role="tab" data-tab="assessment">Assessment</button>
-      <button type="button" class="eo-insp-tab" role="tab" data-tab="planning">Planning</button>
+      <button type="button" class="eo-insp-tab" role="tab" data-tab="equipment" data-tip="Equipment identity, components and specifications">Equipment</button>
+      <button type="button" class="eo-insp-tab" role="tab" data-tab="telemetry" data-tip="Simulated sensor telemetry and history — not live industrial data">Telemetry</button>
+      <button type="button" class="eo-insp-tab" role="tab" data-tab="alerts" data-tip="Rule-based Alert Center — illustrative monitoring indications">Alerts</button>
+      <button type="button" class="eo-insp-tab" role="tab" data-tab="rules" data-tip="Review illustrative monitoring rule configuration">Rules</button>
+      <button type="button" class="eo-insp-tab" role="tab" data-tab="assessment" data-tip="Virtual maintenance assessment — physical verification required">Assessment</button>
+      <button type="button" class="eo-insp-tab" role="tab" data-tab="planning" data-tip="Pre-job planning workspace — not maintenance authorization">Planning</button>
     </div>
 
     <div class="eo-insp-body eo-insp-pane" data-pane="telemetry" hidden></div>
@@ -375,7 +375,7 @@ export function createInspectionWorkspace(
     <div class="eo-insp-body eo-insp-pane" data-pane="planning" hidden></div>
 
     <div class="eo-insp-body eo-insp-pane" data-pane="equipment">
-      ${options.onStartAssessmentFromEquipment ? '<button class="eo-insp-btn" data-act="assess-equipment">Start virtual equipment assessment</button>' : ''}
+      ${options.onStartAssessmentFromEquipment ? '<button class="eo-insp-btn" data-act="assess-equipment" data-tip="Start a virtual equipment assessment for P-101 — physical verification still required">Start virtual equipment assessment</button>' : ''}
       <div class="eo-insp-card" data-slot="detail-card"></div>
 
       <div class="eo-insp-card">

@@ -1,4 +1,5 @@
 import { BRAND, fullTitle } from '../config/branding.js';
+import { installHoverTips } from './hoverTip.ts';
 
 /**
  * Primary application overlay (Phase 3):
@@ -93,6 +94,7 @@ function el(tag, cls, html) {
 function button(icon, text, title, onClick, extraCls = '') {
   const b = el('button', extraCls, text ? `${icon}<span class="lbl-text">${text}</span>` : icon);
   b.title = title;
+  b.setAttribute('data-tip', title);
   b.setAttribute('aria-label', title);
   b.addEventListener('click', (e) => {
     e.stopPropagation();
@@ -107,6 +109,7 @@ function vrEntry(renderer, slot) {
   const note = (text, title) => {
     const n = el('span', 'eo-note', text);
     n.title = title;
+    n.setAttribute('data-tip', title);
     slot.replaceChildren(n);
   };
   const started = async (session) => {
@@ -126,7 +129,9 @@ function vrEntry(renderer, slot) {
   };
   const btn = el('button', 'eo-vr', `${ICON.vr}<span>Enter VR</span>`);
   btn.id = 'VRButton';
-  btn.title = 'Enter immersive VR';
+  btn.title = 'Enter immersive VR on a supported headset (Meta Quest Browser over HTTPS)';
+  btn.setAttribute('data-tip', btn.title);
+  btn.setAttribute('aria-label', btn.title);
   btn.addEventListener('click', (e) => {
     e.stopPropagation();
     if (current) current.end();
@@ -296,6 +301,7 @@ export function createOverlay({
     }
   }
   document.body.append(brand, bar, envPop, helpCard);
+  installHoverTips(document);
 
   const toast = el(
     'div',

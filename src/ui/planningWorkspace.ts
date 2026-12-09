@@ -38,9 +38,12 @@ function node<K extends keyof HTMLElementTagNameMap>(tag: K, text = '', cls = ''
   if (cls) el.className = cls;
   return el;
 }
-function button(text: string, run: () => void, cls = '') {
+function button(text: string, run: () => void, cls = '', tip = text) {
   const el = node('button', text, cls);
   el.type = 'button';
+  el.title = tip;
+  el.setAttribute('data-tip', tip);
+  el.setAttribute('aria-label', tip);
   el.onclick = run;
   return el;
 }

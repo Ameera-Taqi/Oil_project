@@ -218,6 +218,7 @@ export function createAmbience({ camera, renderer, scene, emitters, clip, flare,
   slider.max = '100';
   slider.value = String(Math.round(volume * 100));
   slider.title = 'Master volume';
+  slider.setAttribute('data-tip', 'Adjust master ambient volume');
   slider.setAttribute('aria-label', 'Master volume');
   if (!mount) slider.style.width = '96px';
   panel.append(button, slider);
@@ -225,9 +226,12 @@ export function createAmbience({ camera, renderer, scene, emitters, clip, flare,
   const label = () => {
     if (mount) {
       button.textContent = !started ? 'Sound off' : muted ? 'Muted' : 'Sound on';
-      button.title = !started ? 'Enable sound (M)' : muted ? 'Unmute (M)' : 'Mute (M)';
+      const tip = !started ? 'Enable ambient sound (M)' : muted ? 'Unmute ambient sound (M)' : 'Mute ambient sound (M)';
+      button.title = tip;
+      button.setAttribute('data-tip', tip);
     } else {
       button.textContent = !started ? 'Sound: off (click to enable)' : muted ? 'Sound: muted (M)' : 'Sound: on (M to mute)';
+      button.setAttribute('data-tip', button.textContent);
     }
     button.setAttribute('aria-pressed', String(started && !muted));
     slider.style.opacity = started && !muted ? '1' : '0.5';
