@@ -9,9 +9,12 @@
 
 import type { Alert } from '../domain/alerts';
 import type { AssessmentStorageStatus } from '../domain/assessment';
+import type { PreJobPlan } from '../domain/preJobPlan';
 import type { AssessmentService } from '../services/assessmentService';
+import type { PreJobPlanningService } from '../services/preJobPlanningService';
 import { createAssessmentWorkspace } from './assessmentWorkspace';
 import type { StartAlertAssessment } from './assessmentPresentation';
+import { createPlanningWorkspace, type PlanningStorageStatus } from './planningWorkspace';
 import type { EquipmentInspectionState, InspectionMode } from '../domain/twin';
 import type { IAssetCatalogProvider, ISimulationControlPort } from '../providers/contracts';
 import type { ConditionMonitoringEngine } from '../services/conditionMonitoringEngine';
@@ -24,7 +27,7 @@ import { createRuleConfigPanel, type RuleConfigPanelController } from './ruleCon
 import { createTelemetryDashboard, type TelemetryDashboardController } from './telemetryDashboard';
 import { AVAILABILITY_STYLE, SIMULATED_TELEMETRY_NOTICE, describeReading } from './telemetryFormat';
 
-export type WorkspaceTab = 'equipment' | 'telemetry' | 'alerts' | 'rules' | 'assessment';
+export type WorkspaceTab = 'equipment' | 'telemetry' | 'alerts' | 'rules' | 'assessment' | 'planning';
 
 export interface InspectionWorkspaceOptions {
   readonly catalog: IAssetCatalogProvider;
@@ -39,6 +42,11 @@ export interface InspectionWorkspaceOptions {
   readonly assessment?: AssessmentService | null;
   readonly assessmentStorage?: AssessmentStorageStatus;
   readonly startAlertAssessment?: StartAlertAssessment;
+  readonly planning?: PreJobPlanningService | null;
+  readonly planningStorage?: PlanningStorageStatus;
+  readonly onOpenAssessment?: (assessmentId: string) => void;
+  readonly onCreatePreJobPlan?: (assessmentId: string) => Promise<unknown>;
+  readonly onPreviewPlanningReport?: (plan: PreJobPlan) => void | Promise<void>;
   readonly onMarkerFilter?: (componentId: string | null) => void;
   readonly onCaptureEvidence?: (id: string) => Promise<unknown>;
   readonly onStartAssessmentFromEquipment?: () => void;
@@ -50,6 +58,7 @@ export interface InspectionWorkspaceController {
   getTab(): WorkspaceTab;
   setTab(tab: WorkspaceTab): void;
   readonly assessmentPane: ReturnType<typeof createAssessmentWorkspace> | null;
+  readonly planningPane: ReturnType<typeof createPlanningWorkspace> | null;
   dispose(): void;
 }
 
@@ -356,12 +365,14 @@ export function createInspectionWorkspace(
       <button type="button" class="eo-insp-tab" role="tab" data-tab="alerts">Alerts</button>
       <button type="button" class="eo-insp-tab" role="tab" data-tab="rules">Rules</button>
       <button type="button" class="eo-insp-tab" role="tab" data-tab="assessment">Assessment</button>
+      <button type="button" class="eo-insp-tab" role="tab" data-tab="planning">Planning</button>
     </div>
 
     <div class="eo-insp-body eo-insp-pane" data-pane="telemetry" hidden></div>
     <div class="eo-insp-body eo-insp-pane" data-pane="alerts" hidden></div>
     <div class="eo-insp-body eo-insp-pane" data-pane="rules" hidden></div>
     <div class="eo-insp-body eo-insp-pane" data-pane="assessment" hidden></div>
+    <div class="eo-insp-body eo-insp-pane" data-pane="planning" hidden></div>
 
     <div class="eo-insp-body eo-insp-pane" data-pane="equipment">
       ${options.onStartAssessmentFromEquipment ? '<button class="eo-insp-btn" data-act="assess-equipment">Start virtual equipment assessment</button>' : ''}
@@ -537,6 +548,7 @@ export function createInspectionWorkspace(
     alertCenter?.setActive(state.workspaceOpen && tab === 'alerts');
     rulePanel?.setActive(state.workspaceOpen && tab === 'rules');
     assessmentPane?.setActive(state.workspaceOpen && tab === 'assessment');
+    planningPane?.setActive(state.workspaceOpen && tab === 'planning');
     if (!state.workspaceOpen) return;
 
     for (const mb of modeButtons) {
@@ -577,6 +589,15 @@ export function createInspectionWorkspace(
     startAlert: options.startAlertAssessment, storage: options.assessmentStorage,
     onFocusComponent: id => store.selectComponent(id), onMarkerFilter: options.onMarkerFilter,
     onCaptureEvidence: options.onCaptureEvidence,
+    onCreatePreJobPlan: options.onCreatePreJobPlan,
+  }) : null;
+  const planningPane = options.planning ? createPlanningWorkspace({
+    container: root.querySelector<HTMLElement>('[data-pane="planning"]')!,
+    service: options.planning,
+    assessments: options.assessment,
+    storage: options.planningStorage,
+    onOpenAssessment: options.onOpenAssessment,
+    onPreviewReport: options.onPreviewPlanningReport,
   }) : null;
   const dashboard: TelemetryDashboardController | null = telemetry
     ? createTelemetryDashboard({
@@ -606,11 +627,13 @@ export function createInspectionWorkspace(
   for (const b of tabButtons) {
     if ((!telemetry && b.dataset.tab === 'telemetry') || (!monitoring && ['alerts', 'rules'].includes(b.dataset.tab!))
       || (!assessmentPane && b.dataset.tab === 'assessment')) b.hidden = true;
+    if (!planningPane && b.dataset.tab === 'planning') b.hidden = true;
   }
 
   function setTab(next: WorkspaceTab): void {
     if (next === 'telemetry' && !dashboard) return;
     if (next === 'assessment' && !assessmentPane) return;
+    if (next === 'planning' && !planningPane) return;
     if (tab === 'assessment' && next !== tab && options.assessment?.store.getState().mode === 'place_annotation')
       options.assessment.store.setMode('review');
     if ((next === 'alerts' || next === 'rules') && !monitoring) return;
@@ -618,12 +641,13 @@ export function createInspectionWorkspace(
     for (const b of tabButtons) b.setAttribute('aria-selected', String(b.dataset.tab === tab));
     for (const p of panes) p.hidden = p.dataset.pane !== tab;
     root.classList.toggle('wide', tab !== 'equipment');
-    root.classList.toggle('assessing', tab === 'assessment');
+    root.classList.toggle('assessing', tab === 'assessment' || tab === 'planning');
     const open = store.getState().workspaceOpen;
     dashboard?.setActive(open && tab === 'telemetry');
     alertCenter?.setActive(open && tab === 'alerts');
     rulePanel?.setActive(open && tab === 'rules');
     assessmentPane?.setActive(open && tab === 'assessment');
+    planningPane?.setActive(open && tab === 'planning');
     if (tab === 'equipment') renderLiveTelemetry();
     if (initialized) options.onTabChange?.(tab);
   }
@@ -709,6 +733,7 @@ export function createInspectionWorkspace(
     element: root,
     getTab: () => tab,
     assessmentPane,
+    planningPane,
     setTab,
     dispose() {
       unsub();
@@ -719,6 +744,7 @@ export function createInspectionWorkspace(
       alertCenter?.dispose();
       rulePanel?.dispose();
       assessmentPane?.dispose();
+      planningPane?.dispose();
       root.remove();
       styleEl.remove();
     },

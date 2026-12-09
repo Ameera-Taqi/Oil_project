@@ -60,6 +60,7 @@ export interface AssessmentWorkspaceOptions {
   onMarkerFilter?: (componentId: string | null) => void;
   onFocusComponent?: (componentId: string) => void;
   onCaptureEvidence?: (id: string) => Promise<unknown>;
+  onCreatePreJobPlan?: (assessmentId: string) => Promise<unknown>;
 }
 
 export function createAssessmentWorkspace(o: AssessmentWorkspaceOptions) {
@@ -145,10 +146,16 @@ export function createAssessmentWorkspace(o: AssessmentWorkspaceOptions) {
     target.replaceChildren();
     if (!rows.length) target.append(node('p', 'No assessments match this view.'));
     for (const row of rows) {
+      const record = node('div');
       const b = button('', () => void act(async () => { duplicate = null; await service.open(row.id); }), 'asm-record');
       b.append(node('strong', row.title || 'Untitled assessment'),
         node('small', `${row.reference} · ${humanize(row.status)} · rev ${row.revision} · ${time(row.updatedAtMs)}`));
-      target.append(b);
+      record.append(b);
+      if (row.status !== 'ARCHIVED' && o.onCreatePreJobPlan) record.append(
+        button(row.status === 'COMPLETED' ? 'Create Pre-Job Plan' : 'Create Provisional Pre-Job Plan',
+          () => void act(() => o.onCreatePreJobPlan!(row.id))),
+      );
+      target.append(record);
     }
   }
   function manual() {
@@ -356,6 +363,10 @@ export function createAssessmentWorkspace(o: AssessmentWorkspaceOptions) {
     if (d.status !== 'ARCHIVED') block.append(button('Archive assessment', () => {
       if (window.confirm(`Archive ${d.reference}? The record will become read-only.`)) void act(() => service.archive(d.id));
     }));
+    if (d.status !== 'ARCHIVED' && o.onCreatePreJobPlan) block.append(
+      button(d.status === 'COMPLETED' ? 'Create Pre-Job Plan' : 'Create Provisional Pre-Job Plan',
+        () => void act(() => o.onCreatePreJobPlan!(d.id)), 'asm-primary'),
+    );
     body.append(block);
     if (d.generalNotes) body.append(card('General notes', node('p', d.generalNotes)));
     if (d.dataLimitations.length || d.unresolvedQuestions.length) body.append(card('Limitations and unresolved questions',

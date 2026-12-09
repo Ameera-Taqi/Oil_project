@@ -1,83 +1,48 @@
 import type { MaintenanceAssessment } from '../../domain/assessment';
 import {
+  ASSESSMENT_STORE, ECOOIL_DB_NAME, ECOOIL_DB_VERSION, assertAssessmentStoreShape, idbTransaction,
+  migrateEcoOilDb, openEcoOilDatabase,
+} from '../storage/ecooilDb';
+import {
   archiveAssessmentRecord, assertAssessmentUpdate, assertValidAssessment, decodeAssessmentBackup,
   encodeAssessmentBackup, filterAssessmentSummaries, reopenAssessmentRecord, summarizeAssessment,
   type AssessmentRepository,
 } from './assessmentRepository';
 
-const DATABASE = 'ecooil-assessments', VERSION = 1, STORE = 'assessments';
-
-function migrate(db: IDBDatabase, oldVersion: number) {
-  if (oldVersion < 1) db.createObjectStore(STORE, { keyPath: 'id' });
-  // Future versions append incremental migrations here, within the upgrade transaction.
-}
-
 export function createIndexedDbAssessmentRepository(): AssessmentRepository {
   let connection: Promise<IDBDatabase> | null = null;
   function open(): Promise<IDBDatabase> {
     if (!connection) {
-      connection = new Promise<IDBDatabase>((resolve, reject) => {
-        if (!globalThis.indexedDB) throw new Error('IndexedDB is unavailable in this environment.');
-        const request = globalThis.indexedDB.open(DATABASE, VERSION);
-        let blocked = false;
-        request.onupgradeneeded = event => {
-          if (blocked) request.transaction?.abort();
-          else migrate(request.result, event.oldVersion);
-        };
-        request.onblocked = () => {
-          blocked = true;
-          reject(new Error('Assessment storage upgrade is blocked by another open tab.'));
-        };
-        request.onerror = () => reject(request.error);
-        request.onsuccess = () => {
-          const db = request.result;
-          if (blocked) { db.close(); return; }
-          if (!db.objectStoreNames.contains(STORE) || db.transaction(STORE).objectStore(STORE).keyPath !== 'id') {
-            db.close();
-            reject(new Error('Unrecognized assessment database schema. Existing data was not modified.'));
-            return;
-          }
-          db.onversionchange = () => { db.close(); connection = null; };
-          db.onclose = () => { connection = null; };
-          resolve(db);
-        };
+      connection = openEcoOilDatabase({
+        name: ECOOIL_DB_NAME,
+        version: ECOOIL_DB_VERSION,
+        migrate: migrateEcoOilDb,
+        validate: assertAssessmentStoreShape,
+      }).then(db => {
+        db.onversionchange = () => { db.close(); connection = null; };
+        db.onclose = () => { connection = null; };
+        return db;
       }).catch(error => { connection = null; throw error; });
     }
     return connection;
   }
 
-  // Keep reads, validation and dependent writes in the same live transaction. Only oncomplete
-  // signifies success (a successful put/add can still be rolled back, e.g. on quota failure).
-  type RequestHandler = <V>(request: IDBRequest<V>, onSuccess: (value: V) => void) => void;
-  async function transaction<T>(mode: IDBTransactionMode, work: (
-    store: IDBObjectStore, handle: RequestHandler, result: (value: T) => void,
-  ) => void): Promise<T> {
-    const db = await open();
-    return new Promise<T>((resolve, reject) => {
-      const tx = db.transaction(STORE, mode);
-      let value: T, failure: unknown;
-      const guard = (fn: () => void) => {
-        try { fn(); } catch (error) { failure = error; tx.abort(); }
-      };
-      tx.oncomplete = () => resolve(value);
-      tx.onabort = () => reject(failure ?? tx.error ?? new Error('Assessment transaction aborted.'));
-      const handle: RequestHandler = (req, ok) => { req.onsuccess = () => guard(() => ok(req.result)); };
-      guard(() => work(tx.objectStore(STORE), handle, result => { value = result; }));
-    });
-  }
   const requireRecord = (value: unknown, id: string): MaintenanceAssessment => {
     if (value === undefined) throw new Error(`Assessment not found: ${id}`);
     assertValidAssessment(value);
     return value;
   };
-  const all = () => transaction<MaintenanceAssessment[]>('readonly', (store, handle, done) =>
-    handle(store.getAll(), rows => { rows.forEach(row => assertValidAssessment(row)); done(rows); }));
-  const change = (id: string, fn: (previous: MaintenanceAssessment) => MaintenanceAssessment) =>
-    transaction<MaintenanceAssessment>('readwrite', (store, handle, done) =>
-      handle(store.get(id), value => {
+  const all = async () => idbTransaction<MaintenanceAssessment[]>(await open(), ASSESSMENT_STORE, 'readonly',
+    (stores, handle, done) => handle(stores[ASSESSMENT_STORE].getAll(), rows => {
+      rows.forEach(row => assertValidAssessment(row));
+      done(rows);
+    }));
+  const change = async (id: string, fn: (previous: MaintenanceAssessment) => MaintenanceAssessment) =>
+    idbTransaction<MaintenanceAssessment>(await open(), ASSESSMENT_STORE, 'readwrite', (stores, handle, done) =>
+      handle(stores[ASSESSMENT_STORE].get(id), value => {
         const next = fn(requireRecord(value, id));
         assertValidAssessment(next);
-        store.put(next);
+        stores[ASSESSMENT_STORE].put(next);
         done(next);
       }));
 
@@ -94,10 +59,13 @@ export function createIndexedDbAssessmentRepository(): AssessmentRepository {
     async create(record) {
       const copy = structuredClone(record);
       assertValidAssessment(copy);
-      await transaction<void>('readwrite', store => { store.add(copy); });
+      await idbTransaction<void>(await open(), ASSESSMENT_STORE, 'readwrite', stores => {
+        stores[ASSESSMENT_STORE].add(copy);
+      });
     },
-    get: id => transaction<MaintenanceAssessment | null>('readonly', (store, handle, done) =>
-      handle(store.get(id), value => done(value === undefined ? null : requireRecord(value, id)))),
+    get: async id => idbTransaction<MaintenanceAssessment | null>(await open(), ASSESSMENT_STORE, 'readonly',
+      (stores, handle, done) => handle(stores[ASSESSMENT_STORE].get(id),
+        value => done(value === undefined ? null : requireRecord(value, id)))),
     async list(filter) { return filterAssessmentSummaries((await all()).map(summarizeAssessment), filter); },
     async listByAlert(id) {
       return filterAssessmentSummaries((await all()).map(summarizeAssessment).filter(row => row.alertIds.includes(id)));
@@ -111,8 +79,9 @@ export function createIndexedDbAssessmentRepository(): AssessmentRepository {
     async exportBackup() { return encodeAssessmentBackup(await all()); },
     async importBackup(json) {
       const records = decodeAssessmentBackup(json);
-      // add (never put) makes conflicts abort the entire batch, even across tabs.
-      await transaction<void>('readwrite', store => { for (const record of records) store.add(record); });
+      await idbTransaction<void>(await open(), ASSESSMENT_STORE, 'readwrite', stores => {
+        for (const record of records) stores[ASSESSMENT_STORE].add(record);
+      });
       return records.length;
     },
   };

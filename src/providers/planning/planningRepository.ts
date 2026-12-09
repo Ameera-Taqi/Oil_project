@@ -17,7 +17,9 @@ export function summarizePlan(plan: PreJobPlan): PreJobPlanSummary {
   };
 }
 
-function filterSummaries(items: ReadonlyArray<PreJobPlanSummary>, filter: PlanningListFilter = {}): PreJobPlanSummary[] {
+export function filterPlanSummaries(
+  items: ReadonlyArray<PreJobPlanSummary>, filter: PlanningListFilter = {},
+): PreJobPlanSummary[] {
   const search = filter.search?.trim().toLowerCase();
   return items.filter(item => (!filter.assetId || item.assetId === filter.assetId)
     && (!filter.sourceAssessmentId || item.sourceAssessmentId === filter.sourceAssessmentId)
@@ -76,7 +78,7 @@ export function createMemoryPlanningRepository(): PlanningRepository {
       store(plan);
     },
     async get(id) { return structuredClone(records.get(id) ?? null); },
-    async list(filter) { return structuredClone(filterSummaries([...records.values()].map(summarizePlan), filter)); },
+    async list(filter) { return structuredClone(filterPlanSummaries([...records.values()].map(summarizePlan), filter)); },
     async update(plan) {
       assertValidPlanUpdate(requireRecord(plan.id), plan);
       records.set(plan.id, structuredClone(plan));

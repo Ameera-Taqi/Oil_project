@@ -38,10 +38,20 @@ import { createConditionMonitoringEngine } from './services/conditionMonitoringE
 import { createIndexedDbAssessmentRepository } from './providers/assessment/indexedDbAssessmentRepository.ts';
 import { createMemoryAssessmentRepository } from './providers/assessment/assessmentRepository.ts';
 import { createAssessmentService } from './services/assessmentService.ts';
+import { createMemoryPlanningRepository } from './providers/planning/planningRepository.ts';
+import { createIndexedDbPlanningRepository } from './providers/planning/indexedDbPlanningRepository.ts';
+import { createPreJobPlanningService } from './services/preJobPlanningService.ts';
 import { buildAssessmentSensorSnapshot } from './services/assessmentEvidence.ts';
 import { worldToLocal } from './services/annotationTransforms.ts';
 import { AnnotationMarkers } from './interaction/annotationMarkers.ts';
 import { observeAssessment } from './ui/assessmentPresentation.ts';
+import { buildReportSnapshot } from './services/reportGenerationService.ts';
+import { buildReportHtml } from './reports/reportHtml.ts';
+import { downloadReportPdf } from './services/pdfExportService.ts';
+import { createMemoryReportRepository } from './providers/planning/reportRepository.ts';
+import {
+  canvasToBoundedDataUrl, createEvidenceImageAttachment, createEvidenceImageMetadata,
+} from './services/evidenceImageCapture.ts';
 
 const params = new URLSearchParams(location.search);
 const profile = pickProfile();
@@ -71,7 +81,8 @@ const camera = new THREE.PerspectiveCamera(DESKTOP_START.fov, window.innerWidth 
 // Named viewpoints (heights are above local ground): ?view=<name>, ?asset=P-101, window.ecoOil.setView(name)
 const requestedAsset = params.get('asset')?.toUpperCase() ?? null;
 const assessmentLink = params.get('panel') === 'assessment' || params.has('assessment');
-const view = params.get('view') ?? (requestedAsset === 'P-101' || assessmentLink ? 'p101' : null);
+const planningLink = params.get('panel') === 'planning' || params.has('plan');
+const view = params.get('view') ?? (requestedAsset === 'P-101' || assessmentLink || planningLink ? 'p101' : null);
 const VIEWS = {
   default: DESKTOP_START,
   spawn: { pos: [SPAWN.x, 1.65, SPAWN.z], target: [SPAWN_LOOK_AT.x, 1.65, SPAWN_LOOK_AT.z] },
@@ -132,6 +143,19 @@ if (!assessmentStorage.available) {
   console.warn('[EcoOil] Assessment persistence unavailable; using session memory only.', reason);
 }
 const assessment = createAssessmentService({ repository: assessmentRepository, catalog });
+let planningRepository = createIndexedDbPlanningRepository();
+let planningStorage = await planningRepository.init();
+if (!planningStorage.available) {
+  const reason = planningStorage.message;
+  planningRepository = createMemoryPlanningRepository();
+  planningStorage = {
+    backend: 'memory', available: true, persistent: false,
+    message: `WARNING: Planning persistence unavailable — session memory only (lost on close/reload). ${reason}`,
+  };
+  console.warn('[EcoOil] Planning persistence unavailable; using session memory only.', reason);
+}
+const planning = createPreJobPlanningService({ repository: planningRepository });
+const reportRepository = createMemoryReportRepository();
 
 // ------------------------------------------------------------------ telemetry composition root (Phase 4)
 // The only place that knows the concrete provider. Everything else depends on TelemetryService,
@@ -317,6 +341,7 @@ loadKit(renderer, (e) => {
       telemetry: telemetryUi,
       monitoring: conditionEngine,
       assessment, assessmentStorage, startAlertAssessment,
+      planning, planningStorage,
       onLocateAlert: (alert) => {
         spatialMarkers?.setHighlightedAlert(alert.id);
         if (alert.sensorIds[0] && catalog.getSensorById(alert.sensorIds[0])) {
@@ -391,6 +416,8 @@ loadKit(renderer, (e) => {
 
     if (workspace.getTab() === 'assessment' && twinStore.getState().workspaceOpen)
       vrSpatialPanel.setPage(assessment.store.getState().activeAssessmentId ? 'assessment' : 'assessment_list');
+    if (workspace.getTab() === 'planning' && twinStore.getState().workspaceOpen)
+      vrSpatialPanel.setPage(planning.store.getState().activePlanId ? 'planning' : 'planning_list');
     flare = createFlare(oilfield.flareTip);
     scene.add(flare.group);
     setMonth(current);
@@ -462,6 +489,9 @@ loadKit(renderer, (e) => {
       },
       assessment: { service: assessment, store: assessment.store, storage: assessmentStorage, openAssessment,
         buildEvidenceFromLive, startAlertAssessment, markers: annotationMarkers },
+      planning: { service: planning, store: planning.store, storage: planningStorage, openPlanning,
+        createFromAssessment: createPlanningFromAssessment, previewReport: previewPlanningReport,
+        reports: reportRepository },
       diagnostics,
       camera,
       orbit,
@@ -672,6 +702,10 @@ const workspace = createInspectionWorkspace({
   telemetry: telemetryUi,
   monitoring: conditionEngine,
   assessment, assessmentStorage, startAlertAssessment, onMarkerFilter: id => annotationMarkers?.setFilter(id),
+  planning, planningStorage,
+  onOpenAssessment: id => void openAssessment(id),
+  onCreatePreJobPlan: createPlanningFromAssessment,
+  onPreviewPlanningReport: previewPlanningReport,
   onStartAssessmentFromEquipment: async () => {
     await openAssessment();
     workspace.assessmentPane.createManual();
@@ -693,7 +727,8 @@ const workspace = createInspectionWorkspace({
       twinStore.getState(),
       twinStore.getState().workspaceOpen && tab === 'telemetry',
       twinStore.getState().workspaceOpen && tab === 'alerts',
-      twinStore.getState().workspaceOpen && tab === 'assessment'
+      twinStore.getState().workspaceOpen && tab === 'assessment',
+      twinStore.getState().workspaceOpen && tab === 'planning'
     ),
 });
 
@@ -713,6 +748,93 @@ async function openAssessment(id = null) {
   }
   vrSpatialPanel?.setPage(assessment.store.getState().activeAssessmentId ? 'assessment' : 'assessment_list');
   vrSpatialPanel?.syncVisibility();
+}
+function planningError(error) {
+  workspace.planningPane?.showError(error);
+  vrSpatialPanel?.showPlanningError(error);
+}
+async function openPlanning(id = null) {
+  if (!twinStore.getState().workspaceOpen) twinStore.toggleWorkspace('P-101');
+  workspace.setTab('planning');
+  if (id) {
+    try { await planning.open(id); } catch (error) { planningError(error); }
+  }
+  vrSpatialPanel?.setPage(planning.store.getState().activePlanId ? 'planning' : 'planning_list');
+  vrSpatialPanel?.syncVisibility();
+}
+async function createPlanningFromAssessment(assessmentId) {
+  try {
+    const source = await assessment.get(assessmentId);
+    if (!source) throw new Error(`Assessment not found: ${assessmentId}`);
+    const existing = (await planning.list({ sourceAssessmentId: assessmentId }))
+      .find(item => item.status !== 'ARCHIVED');
+    if (existing) await planning.resume(existing.id);
+    else await planning.createFromAssessment(source);
+    await openPlanning();
+  } catch (error) {
+    planningError(error);
+    throw error;
+  }
+}
+
+function capturePlanEvidenceAttachment(plan, sourceAssessment) {
+  try {
+    renderer.render(scene, camera);
+    const dataUrl = canvasToBoundedDataUrl(renderer.domElement, {
+      maxWidth: 1280, maxHeight: 720, quality: 0.72, mediaType: 'image/jpeg', maxBytes: 450_000,
+    });
+    const mode = twinStore.getState().equipment?.mode ?? 'assembled';
+    const metadata = createEvidenceImageMetadata({
+      captureId: `CAP-${Date.now()}`,
+      assetId: plan.assetId,
+      componentId: twinStore.getState().selectedComponentId ?? undefined,
+      assessmentId: sourceAssessment.id,
+      assessmentReference: sourceAssessment.reference,
+      planId: plan.id,
+      planReference: plan.reference,
+      capturedAtMs: Date.now(),
+      inspectionMode: 'desktop',
+      caption: `Virtual ${mode} view of ${plan.equipmentTag} for pre-job report evidence.`,
+      simulationId: sourceAssessment.evidenceSnapshots[0]?.simulation?.scenarioId ?? null,
+    });
+    return createEvidenceImageAttachment(dataUrl, metadata, {
+      name: `${plan.equipmentTag}_${mode}_evidence.jpg`,
+      kind: 'evidence',
+      sectionKey: 'evidence_attachments',
+      maxBytes: 450_000,
+    });
+  } catch (error) {
+    console.warn('[EcoOil] Evidence image capture skipped:', error);
+    return null;
+  }
+}
+
+async function previewPlanningReport(plan) {
+  const source = await assessment.get(plan.sourceAssessmentId);
+  if (!source) throw new Error('Source assessment is required to generate a report snapshot.');
+  const attachment = capturePlanEvidenceAttachment(plan, source);
+  const existing = (await reportRepository.listByPlan(plan.id))[0];
+  const snapshot = buildReportSnapshot({
+    plan,
+    assessment: source,
+    attachments: attachment ? [attachment] : [],
+    reportRevision: existing ? existing.revision + 1 : 1,
+    reportId: existing?.id,
+  });
+  const saved = existing
+    ? await reportRepository.saveRevision(existing.id, snapshot, 'Regenerated from current plan revision')
+    : await reportRepository.saveSnapshot(snapshot, 'Initial report snapshot');
+  const html = buildReportHtml(saved.snapshot);
+  const preview = window.open('', `ecooil-report-${saved.snapshot.reportReference}`);
+  if (preview) {
+    preview.document.open();
+    preview.document.write(html);
+    preview.document.close();
+  }
+  const filename = await downloadReportPdf(saved.snapshot);
+  workspace.planningPane?.showError(
+    `Report ${saved.snapshot.reportReference} R${String(saved.snapshot.reportRevision).padStart(2, '0')} previewed · PDF ${filename}`,
+  );
 }
 let placing = false;
 async function placeAnnotation(componentId, worldHit) {
@@ -840,6 +962,7 @@ const overlay = createOverlay({
     }
   },
   onOpenAssessment: () => void openAssessment(),
+  onOpenPlanning: () => void openPlanning(),
   onReset: resetView,
   onToggleWalk: toggleWalk,
   onToggleStats: () => {
@@ -851,7 +974,8 @@ const overlay = createOverlay({
 
 twinStore.subscribe((st) => {
   const tab = workspace.getTab();
-  overlay.syncTwinState(st, st.workspaceOpen && tab === 'telemetry', st.workspaceOpen && tab === 'alerts', st.workspaceOpen && tab === 'assessment');
+  overlay.syncTwinState(st, st.workspaceOpen && tab === 'telemetry', st.workspaceOpen && tab === 'alerts',
+    st.workspaceOpen && tab === 'assessment', st.workspaceOpen && tab === 'planning');
   if (!st.workspaceOpen && assessment.store.getState().mode === 'place_annotation') assessment.store.setMode('review');
   diagnostics.info.extra.twin = `P-101 mode=${st.mode} explode=${Math.round(st.explodeFactor * 100)}% internals=${st.internalsLoadState}`;
 });
@@ -866,6 +990,7 @@ function setMonth(i) {
 setMonth(0);
 // The register and stored evidence are usable even while the 3D kit is still loading.
 if (assessmentLink) void openAssessment(params.get('assessment'));
+if (planningLink) void openPlanning(params.get('plan'));
 
 window.addEventListener('keydown', (e) => {
   if (e.target instanceof HTMLInputElement) return;
@@ -931,7 +1056,7 @@ renderer.xr.addEventListener('sessionstart', () => {
   viewTween = null;
   velocity.set(0, 0, 0);
   turnRate = 0;
-  if (requestedAsset === 'P-101' || assessmentLink) {
+  if (requestedAsset === 'P-101' || assessmentLink || planningLink) {
     rig.position.set(P101_WALK_STAND.x, groundAt(P101_WALK_STAND.x, P101_WALK_STAND.z), P101_WALK_STAND.z);
     rig.rotation.set(0, Math.atan2(-(P101_LOOK_TARGET.x - P101_WALK_STAND.x), -(P101_LOOK_TARGET.z - P101_WALK_STAND.z)), 0);
   } else {

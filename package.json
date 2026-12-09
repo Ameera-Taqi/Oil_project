@@ -21,6 +21,7 @@
     "check": "npm run lint && npm run typecheck && npm run test && npm run build"
   },
   "dependencies": {
+    "jspdf": "^4.2.1",
     "three": "^0.187.0"
   },
   "devDependencies": {
