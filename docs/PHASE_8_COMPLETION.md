@@ -1,7 +1,7 @@
 # EcoOil — Phase 8 Completion Report: Maintenance Web Portal
 
 - **Software implementation status:** **COMPLETED & DESKTOP-VERIFIED**
-- **Git:** `phase8-rc1` / `checkpoint/phase8-rc1` (see Git checkpoints below)
+- **Git:** tag `phase8-rc1` / `checkpoint/phase8-rc1` — primary implementation `8792f7f`
 - **Automated validation:** `eslint .`, `tsc --noEmit`, `vitest run` (**179** tests), `vite build` — green at RC
 - **Physical Meta Quest (Phases 2–8):** **PENDING OWNER HARDWARE VALIDATION**
 - **Phase 9:** **not started** — awaiting owner review and approval
